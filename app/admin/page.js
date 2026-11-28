@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { supabase } from "../../lib/supabase";
+import FormularioRepuesto from "./FormularioRepuesto";
 
 export default function Admin() {
   const [sesion, setSesion] = useState(null);
@@ -105,21 +106,20 @@ function FormularioLogin() {
 
 function PanelAdmin({ correo }) {
   return (
-    <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6 flex flex-col gap-4">
-      <p className="text-gray-700">
-        Sesión iniciada como <strong>{correo}</strong>
-      </p>
+    <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6 flex flex-col gap-6">
+      <div className="flex items-center justify-between gap-2 text-sm">
+        <p className="text-gray-700">
+          Sesión: <strong>{correo}</strong>
+        </p>
+        <button
+          onClick={() => supabase.auth.signOut()}
+          className="border border-gray-300 rounded px-3 py-1"
+        >
+          Cerrar sesión
+        </button>
+      </div>
 
-      <p className="text-sm text-gray-500">
-        Aquí irá el formulario para agregar repuestos.
-      </p>
-
-      <button
-        onClick={() => supabase.auth.signOut()}
-        className="self-start border border-gray-300 rounded px-4 py-2 text-sm"
-      >
-        Cerrar sesión
-      </button>
+      <FormularioRepuesto />
     </div>
   );
 }
