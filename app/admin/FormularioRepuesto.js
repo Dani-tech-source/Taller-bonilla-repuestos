@@ -13,7 +13,7 @@ const VACIO = {
   modelos: "",
 };
 
-export default function FormularioRepuesto() {
+export default function FormularioRepuesto({ alGuardar }) {
   const [campos, setCampos] = useState(VACIO);
   const [errores, setErrores] = useState([]);
   const [mensaje, setMensaje] = useState("");
@@ -68,6 +68,7 @@ export default function FormularioRepuesto() {
     }
 
     setMensaje(`"${datos.nombre}" se guardó en el catálogo.`);
+        alGuardar?.();
     setCampos(VACIO);
     setGuardando(false);
   }
