@@ -1,4 +1,4 @@
-import { supabase } from "../lib/supabase";
+import { repositorio } from "../lib/repositorio";
 
 import { formatearPrecio, textoModelos } from "../lib/formato";
 
@@ -8,10 +8,13 @@ export const dynamic = "force-dynamic";
 
 
 export default async function Home() {
-  const { data: repuestos, error } = await supabase
-    .from("repuestos")
-    .select("id, codigo, nombre, precio, stock, categoria, repuesto_modelos(modelo)")
-    .order("nombre");
+    let repuestos = null;
+  let error = null;
+  try {
+    repuestos = await repositorio.listarCatalogo();
+  } catch (e) {
+    error = e;
+  }
 
   return (
     <main className="min-h-screen bg-gray-50">
