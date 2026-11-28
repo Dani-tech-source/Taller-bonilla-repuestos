@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { supabase } from "../../lib/supabase";
+import { repositorio } from "../../lib/repositorio";
 import { CATEGORIAS, limpiarModelos, validarRepuesto } from "../../lib/repuestos";
 
 const VACIO = {
@@ -34,37 +34,12 @@ export default function FormularioRepuesto({ alGuardar }) {
 
     setGuardando(true);
 
-    // 1. Guardar el repuesto y obtener su id
-    const { data: nuevo, error } = await supabase
-      .from("repuestos")
-      .insert(datos)
-      .select("id")
-      .single();
-
-    if (error) {
-      setErrores([
-        error.code === "23505"
-          ? `Ya existe un repuesto con el código ${datos.codigo}.`
-          : `No se pudo guardar: ${error.message}`,
-      ]);
+       try {
+      await repositorio.crear(datos, limpiarModelos(campos.modelos));
+    } catch (error) {
+      setErrores([error.message]);
       setGuardando(false);
       return;
-    }
-
-    // 2. Guardar los modelos compatibles enlazados a ese id
-    const modelos = limpiarModelos(campos.modelos);
-    if (modelos.length > 0) {
-      const { error: errorModelos } = await supabase
-        .from("repuesto_modelos")
-        .insert(modelos.map((modelo) => ({ repuesto_id: nuevo.id, modelo })));
-
-      if (errorModelos) {
-        setErrores([
-          `El repuesto se guardó, pero los modelos no: ${errorModelos.message}`,
-        ]);
-        setGuardando(false);
-        return;
-      }
     }
 
     setMensaje(`"${datos.nombre}" se guardó en el catálogo.`);
