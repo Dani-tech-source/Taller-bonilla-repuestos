@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { supabase } from "../../lib/supabase";
+import { repositorio } from "../../lib/repositorio";
 import { formatearPrecio } from "../../lib/formato";
 
 // Lista de repuestos publicados con opción de borrarlos.
@@ -12,38 +12,22 @@ export default function ListaRepuestosAdmin({ version }) {
   const [confirmando, setConfirmando] = useState(null); // id del repuesto a borrar
   const [borrando, setBorrando] = useState(false);
 
-  useEffect(() => {
-    supabase
-      .from("repuestos")
-      .select("id, codigo, nombre, precio, stock")
-      .order("created_at", { ascending: false })
-      .then(({ data, error }) => {
-        if (error) {
-          setError(`No se pudo cargar la lista: ${error.message}`);
-        } else {
-          setRepuestos(data);
-        }
-      });
+    useEffect(() => {
+    repositorio
+      .listarRecientes()
+      .then(setRepuestos)
+      .catch((error) => setError(error.message));
   }, [version]);
 
   async function borrar(repuesto) {
     setBorrando(true);
     setError("");
 
-    // Sus modelos compatibles se borran solos (on delete cascade en la base de datos)
-    const { data, error } = await supabase
-      .from("repuestos")
-      .delete()
-      .eq("id", repuesto.id)
-      .select("id");
-
-    if (error) {
-      setError(`No se pudo borrar: ${error.message}`);
-    } else if (data.length === 0) {
-      // Si RLS no lo permite, Supabase no da error: simplemente no borra nada
-      setError("No se borró. Revisá que tengás la sesión iniciada.");
-    } else {
+    try {
+      await repositorio.borrar(repuesto.id);
       setRepuestos(repuestos.filter((r) => r.id !== repuesto.id));
+    } catch (error) {
+      setError(error.message);
     }
 
     setConfirmando(null);
