@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { supabase } from "../../lib/supabase";
 import FormularioRepuesto from "./FormularioRepuesto";
+import ListaRepuestosAdmin from "./ListaRepuestosAdmin";
 
 export default function Admin() {
   const [sesion, setSesion] = useState(null);
@@ -105,6 +106,9 @@ function FormularioLogin() {
 }
 
 function PanelAdmin({ correo }) {
+  // Sube de 1 en 1 cada vez que se guarda un repuesto, para recargar la lista
+  const [version, setVersion] = useState(0);
+
   return (
     <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6 flex flex-col gap-6">
       <div className="flex items-center justify-between gap-2 text-sm">
@@ -119,7 +123,11 @@ function PanelAdmin({ correo }) {
         </button>
       </div>
 
-      <FormularioRepuesto />
+      <FormularioRepuesto alGuardar={() => setVersion(version + 1)} />
+
+      <hr className="border-gray-200" />
+
+      <ListaRepuestosAdmin version={version} />
     </div>
   );
 }
