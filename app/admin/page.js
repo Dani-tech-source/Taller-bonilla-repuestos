@@ -11,10 +11,11 @@ export default function Admin() {
 
   // Revisar si ya hay una sesión iniciada y escuchar cambios (login / logout)
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => {
-      setSesion(data.session);
-      setCargando(false);
-    });
+       supabase.auth
+      .getSession()
+      .then(({ data }) => setSesion(data.session))
+      .catch(() => setSesion(null))
+      .finally(() => setCargando(false));
 
     const { data } = supabase.auth.onAuthStateChange((_evento, nuevaSesion) => {
       setSesion(nuevaSesion);
