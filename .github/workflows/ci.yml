@@ -1,5 +1,6 @@
 # Integración continua: en cada push y pull request GitHub
-# instala el proyecto y corre los tests unitarios.
+# instala el proyecto, corre los tests con cobertura
+# y envía el análisis a SonarCloud.
 name: CI
 
 on:
@@ -14,6 +15,9 @@ jobs:
     steps:
       - name: Descargar el código
         uses: actions/checkout@v4
+        with:
+          # SonarCloud necesita el historial completo para comparar cambios
+          fetch-depth: 0
 
       - name: Instalar Node.js
         uses: actions/setup-node@v4
@@ -26,3 +30,8 @@ jobs:
 
       - name: Correr tests y medir cobertura
         run: npm run test:coverage
+
+      - name: Análisis de SonarCloud
+        uses: SonarSource/sonarqube-scan-action@v8
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
