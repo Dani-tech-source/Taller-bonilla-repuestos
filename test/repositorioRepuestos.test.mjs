@@ -103,3 +103,16 @@ test("listarCatalogo avisa si la base de datos falla", async () => {
 
   await assert.rejects(crearRepositorioRepuestos(db).listarCatalogo(), /sin conexión/);
 });
+
+
+test("comprobarConexion devuelve cuántos repuestos hay", async () => {
+  const db = crearDbFalsa({ "repuestos.select": { count: 23, error: null } });
+
+  assert.deepEqual(await crearRepositorioRepuestos(db).comprobarConexion(), { repuestos: 23 });
+});
+
+test("comprobarConexion avisa si la base de datos no responde", async () => {
+  const db = crearDbFalsa({ "repuestos.select": { count: null, error: { message: "proyecto pausado" } } });
+
+  await assert.rejects(crearRepositorioRepuestos(db).comprobarConexion(), /proyecto pausado/);
+});
