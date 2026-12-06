@@ -140,6 +140,64 @@ Gracias a esta separación, las reglas del negocio y el repositorio se prueban s
 
 ---
 
+## 6.1 Modelo de datos
+
+```mermaid
+erDiagram
+    CATEGORIAS ||--o{ REPUESTOS : "clasifica"
+    REPUESTOS ||--o{ REPUESTO_MODELOS : "encaja en"
+    MODELOS ||--o{ REPUESTO_MODELOS : "usa"
+    REPUESTOS ||--o{ FOTOS_REPUESTO : "tiene"
+
+    CATEGORIAS {
+        smallint id PK
+        text nombre UK
+    }
+    REPUESTOS {
+        bigint id PK
+        text codigo UK
+        text nombre
+        numeric precio "opcional: vacío = consultar precio"
+        integer stock
+        boolean disponible "calculado: stock > 0"
+        smallint categoria_id FK
+        timestamptz created_at
+    }
+    MODELOS {
+        bigint id PK
+        text nombre UK
+    }
+    REPUESTO_MODELOS {
+        bigint id PK
+        bigint repuesto_id FK
+        bigint modelo_id FK
+    }
+    FOTOS_REPUESTO {
+        bigint id PK
+        bigint repuesto_id FK
+        text url
+        smallint orden
+    }
+```
+
+**Decisión de modelado: normalizar.** Las categorías y los modelos viven en sus propias tablas
+y se enlazan por id, en vez de repetir el texto en cada repuesto:
+
+- **Categorías:** agregar una categoría nueva es agregar una fila; no cambia la estructura ni el código.
+- **Modelos:** cada modelo existe una sola vez, así un error de escritura no crea un modelo "distinto",
+  y queda lista la base para filtrar el catálogo por modelo.
+- **Costo:** mostrar un repuesto requiere unir cuatro tablas, y guardar uno con modelos requiere
+  buscar o crear cada modelo antes de enlazarlo. Esa complejidad queda escondida en
+  `lib/repositorioRepuestos.js`, que entrega a las páginas un repuesto simple.
+- **Migración sin cortar el servicio:** el cambio se hizo en dos fases (*expandir y contraer*):
+  primero se crearon las tablas nuevas y se copiaron los datos sin borrar nada, se publicó el código
+  nuevo y solo después se borraron las columnas viejas.
+
+**Índices** en las llaves foráneas (`categoria_id`, `modelo_id`, `repuesto_id` de las fotos),
+porque PostgreSQL no los crea solo. **RLS** en las cinco tablas: todos leen, solo el administrador escribe.
+
+---
+
 ## 7. Recorrido de una petición
 
 Cuando un comprador abre el catálogo:
@@ -166,12 +224,28 @@ calidad → merge a `main` → **Vercel** publica automáticamente.
 | Cambio | Por qué | Estado |
 |---|---|---|
 | Fotos de los repuestos (Supabase Storage) | Sin foto un repuesto no vende; es lo primero que mira un comprador | Siguiente |
-| Botón de contacto por WhatsApp | Llevar al comprador del catálogo a la conversación con el taller en un clic | Planeado |
+| Botón de contacto por WhatsApp | Llevar al comprador del catálogo a la conversación con el taller en un clic | En progreso: aviso "¿No ves tu modelo?" en cada repuesto; falta el número del taller |
 | Dominio propio | Un enlace corto con el nombre del taller da más confianza al compartirlo | Planeado |
 | Sugerir precio (precio de referencia + margen) | Así se calculaban los precios del Excel | **No por ahora (YAGNI):** se decide hasta que mi papá lo necesite |
+
+## Limitaciones conocidas
+
+**Compatibilidad incompleta.** El administrador conoce por experiencia algunos modelos en los que
+encaja cada pieza, pero no necesariamente la lista completa (años, motores y versiones). Los
+catálogos grandes resuelven esto con bases de datos de compatibilidad de la industria (por
+ejemplo, TecDoc), que son de pago y están pensadas para tiendas grandes: **no se usan (costo, YAGNI)**.
+
+Mitigación:
+- El **código de la pieza** es universal: con él se puede confirmar la compatibilidad en sitios de
+  referencia, que es como se armó la lista inicial.
+- La página no promete una lista completa: cada repuesto muestra **"¿No ves tu modelo?"** e invita a
+  consultar al taller con el modelo y año del carro. Una duda se convierte en un contacto con un posible comprador.
+- La tabla `modelos` permite, más adelante, que el formulario sugiera modelos ya registrados en vez de
+  escribirlos a mano.
 
 ## Pendiente de confirmar con el cliente
 
 - Cómo le llegan hoy los compradores y cómo prefiere que lo contacten.
 - Por qué cree que no funcionó Marketplace.
 - Cuántos repuestos hay en la bodega y cómo calcula el margen sobre el precio de referencia.
+- Cómo averigua hoy si una pieza le sirve al carro de un cliente (por código, por experiencia, en alguna página).
