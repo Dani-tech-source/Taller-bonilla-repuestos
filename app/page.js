@@ -1,6 +1,7 @@
 import { repositorio } from "../lib/repositorio";
 
 import { formatearPrecio, textoModelos } from "../lib/formato";
+import { enlaceWhatsApp } from "../lib/contacto";
 
 
 // Siempre traer datos frescos de la base de datos
@@ -43,7 +44,8 @@ export default async function Home() {
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {repuestos.map((r) => {
                 const agotado = r.stock === 0;
-                const modelos = r.repuesto_modelos.map((m) => m.modelo);
+                const modelos = r.modelos;
+                const whatsapp = enlaceWhatsApp(r);
 
                 return (
                   <article
@@ -96,6 +98,23 @@ export default async function Home() {
                         Modelos compatibles: consultar
                       </p>
                     )}
+
+                    {/* La lista de modelos puede estar incompleta: invitar a consultar */}
+                    <p className="mt-2 text-xs text-gray-500">
+                      ¿No ves tu modelo?{" "}
+                      {whatsapp ? (
+                        <a
+                          href={whatsapp}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-green-700 font-medium underline"
+                        >
+                          Escribinos por WhatsApp
+                        </a>
+                      ) : (
+                        "Consultá con el taller con el modelo y año de tu carro."
+                      )}
+                    </p>
                   </article>
                 );
               })}
