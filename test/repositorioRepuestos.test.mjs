@@ -29,6 +29,11 @@ function crearDbFalsa(respuestas = {}) {
           consulta.datos = datos;
           return cadena;
         },
+        upsert: (datos) => {
+          consulta.operacion = "upsert";
+          consulta.datos = datos;
+          return cadena;
+        },
         delete: () => {
           consulta.operacion = "delete";
           return cadena;
@@ -43,19 +48,51 @@ function crearDbFalsa(respuestas = {}) {
   };
 }
 
-const datos = { nombre: "Bomba de agua", codigo: "P1511", precio: 4050, stock: 1, categoria: "Enfriamiento" };
+const datos = { nombre: "Bomba de agua", codigo: "P1511", precio: 4050, stock: 1, categoria_id: 3 };
 
-test("crear guarda el repuesto y enlaza sus modelos con el id nuevo", async () => {
-  const db = crearDbFalsa({ "repuestos.insert": { data: { id: 99 }, error: null } });
+test("crear guarda el repuesto, busca o crea sus modelos y los enlaza", async () => {
+  const db = crearDbFalsa({
+    "repuestos.insert": { data: { id: 99 }, error: null },
+    "modelos.upsert": { data: [{ id: 5 }, { id: 6 }], error: null },
+  });
   const repositorio = crearRepositorioRepuestos(db);
 
   const id = await repositorio.crear(datos, ["Mercedes-Benz C230", "Mercedes-Benz C280"]);
 
   assert.equal(id, 99);
   assert.deepEqual(db.llamadas[1].datos, [
-    { repuesto_id: 99, modelo: "Mercedes-Benz C230" },
-    { repuesto_id: 99, modelo: "Mercedes-Benz C280" },
+    { nombre: "Mercedes-Benz C230" },
+    { nombre: "Mercedes-Benz C280" },
   ]);
+  assert.deepEqual(db.llamadas[2].datos, [
+    { repuesto_id: 99, modelo_id: 5 },
+    { repuesto_id: 99, modelo_id: 6 },
+  ]);
+});
+
+test("crear avisa si no se pudieron guardar los modelos", async () => {
+  const db = crearDbFalsa({
+    "repuestos.insert": { data: { id: 99 }, error: null },
+    "modelos.upsert": { data: null, error: { message: "sin permiso" } },
+  });
+
+  await assert.rejects(
+    crearRepositorioRepuestos(db).crear(datos, ["Mercedes-Benz C230"]),
+    /los modelos no: sin permiso/
+  );
+});
+
+test("crear avisa si no se pudieron enlazar los modelos", async () => {
+  const db = crearDbFalsa({
+    "repuestos.insert": { data: { id: 99 }, error: null },
+    "modelos.upsert": { data: [{ id: 5 }], error: null },
+    "repuesto_modelos.insert": { error: { message: "enlace duplicado" } },
+  });
+
+  await assert.rejects(
+    crearRepositorioRepuestos(db).crear(datos, ["Mercedes-Benz C230"]),
+    /los modelos no: enlace duplicado/
+  );
 });
 
 test("crear sin modelos no toca la tabla repuesto_modelos", async () => {
@@ -91,11 +128,22 @@ test("borrar avisa cuando no se borró nada (sin sesión)", async () => {
   await assert.rejects(crearRepositorioRepuestos(db).borrar(7), /sesión iniciada/);
 });
 
-test("listarCatalogo devuelve los repuestos de la base de datos", async () => {
-  const filas = [{ id: 1, nombre: "Bomba de agua" }];
+test("listarCatalogo traduce las tablas unidas a un repuesto simple", async () => {
+  const filas = [
+    {
+      id: 1,
+      nombre: "Bomba de agua",
+      categorias: { nombre: "Enfriamiento" },
+      repuesto_modelos: [{ modelos: { nombre: "Mercedes-Benz C280" } }, { modelos: { nombre: "Mercedes-Benz C230" } }],
+    },
+    { id: 2, nombre: "Regulador", categorias: null, repuesto_modelos: [] },
+  ];
   const db = crearDbFalsa({ "repuestos.select": { data: filas, error: null } });
 
-  assert.deepEqual(await crearRepositorioRepuestos(db).listarCatalogo(), filas);
+  assert.deepEqual(await crearRepositorioRepuestos(db).listarCatalogo(), [
+    { id: 1, nombre: "Bomba de agua", categoria: "Enfriamiento", modelos: ["Mercedes-Benz C230", "Mercedes-Benz C280"] },
+    { id: 2, nombre: "Regulador", categoria: null, modelos: [] },
+  ]);
 });
 
 test("listarCatalogo avisa si la base de datos falla", async () => {
@@ -115,4 +163,29 @@ test("comprobarConexion avisa si la base de datos no responde", async () => {
   const db = crearDbFalsa({ "repuestos.select": { count: null, error: { message: "proyecto pausado" } } });
 
   await assert.rejects(crearRepositorioRepuestos(db).comprobarConexion(), /proyecto pausado/);
+});
+test("listarRecientes devuelve los repuestos de la base de datos", async () => {
+  const filas = [{ id: 9, nombre: "Filtro de aceite" }];
+  const db = crearDbFalsa({ "repuestos.select": { data: filas, error: null } });
+
+  assert.deepEqual(await crearRepositorioRepuestos(db).listarRecientes(), filas);
+});
+
+test("listarRecientes avisa si la base de datos falla", async () => {
+  const db = crearDbFalsa({ "repuestos.select": { data: null, error: { message: "sin conexión" } } });
+
+  await assert.rejects(crearRepositorioRepuestos(db).listarRecientes(), /sin conexión/);
+});
+
+test("listarCategorias devuelve las categorías de la base de datos", async () => {
+  const filas = [{ id: 1, nombre: "Frenos" }];
+  const db = crearDbFalsa({ "categorias.select": { data: filas, error: null } });
+
+  assert.deepEqual(await crearRepositorioRepuestos(db).listarCategorias(), filas);
+});
+
+test("listarCategorias avisa si la base de datos falla", async () => {
+  const db = crearDbFalsa({ "categorias.select": { data: null, error: { message: "sin conexión" } } });
+
+  await assert.rejects(crearRepositorioRepuestos(db).listarCategorias(), /sin conexión/);
 });

@@ -9,7 +9,7 @@ const valido = {
   codigo: "P1511",
   precio: "4050",
   stock: "1",
-  categoria: "Enfriamiento",
+  categoriaId: "3",
 };
 
 test("limpiarModelos separa un modelo por línea", () => {
@@ -70,6 +70,11 @@ test("validarRepuesto acepta stock 0 (repuesto agotado)", () => {
   assert.deepEqual(validarRepuesto({ ...valido, stock: "0" }).errores, []);
 });
 
-test("validarRepuesto rechaza una categoría que no está en la lista", () => {
-  assert.equal(validarRepuesto({ ...valido, categoria: "Llantas" }).errores.length, 1);
+test("validarRepuesto convierte la categoría escogida en número", () => {
+  assert.equal(validarRepuesto(valido).datos.categoria_id, 3);
+});
+
+test("validarRepuesto rechaza cuando no se escogió categoría", () => {
+  assert.equal(validarRepuesto({ ...valido, categoriaId: "" }).errores.length, 1);
+  assert.equal(validarRepuesto({ ...valido, categoriaId: "abc" }).errores.length, 1);
 });

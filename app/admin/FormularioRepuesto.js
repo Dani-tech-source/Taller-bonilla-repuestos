@@ -1,15 +1,15 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { repositorio } from "../../lib/repositorio";
-import { CATEGORIAS, limpiarModelos, validarRepuesto } from "../../lib/repuestos";
+import { limpiarModelos, validarRepuesto } from "../../lib/repuestos";
 
 const VACIO = {
   nombre: "",
   codigo: "",
   precio: "",
   stock: "1",
-  categoria: "",
+  categoriaId: "",
   modelos: "",
 };
 
@@ -18,6 +18,15 @@ export default function FormularioRepuesto({ alGuardar }) {
   const [errores, setErrores] = useState([]);
   const [mensaje, setMensaje] = useState("");
   const [guardando, setGuardando] = useState(false);
+  const [categorias, setCategorias] = useState([]);
+
+  // Las categorías vienen de la base de datos: agregar una nueva no requiere cambiar el código
+  useEffect(() => {
+    repositorio
+      .listarCategorias()
+      .then(setCategorias)
+      .catch((error) => setErrores([error.message]));
+  }, []);
 
   // Actualiza un campo del formulario por su nombre
   function cambiar(evento) {
@@ -96,11 +105,11 @@ export default function FormularioRepuesto({ alGuardar }) {
 
       <label className={estiloEtiqueta}>
         Categoría *
-        <select name="categoria" value={campos.categoria} onChange={cambiar} className={estiloCampo}>
+        <select name="categoriaId" value={campos.categoriaId} onChange={cambiar} className={estiloCampo}>
           <option value="">Escogé una…</option>
-          {CATEGORIAS.map((categoria) => (
-            <option key={categoria} value={categoria}>
-              {categoria}
+          {categorias.map((categoria) => (
+            <option key={categoria.id} value={categoria.id}>
+              {categoria.nombre}
             </option>
           ))}
         </select>
