@@ -1,0 +1,228 @@
+{
+    "motor": "postgres",
+    "tablas": [
+        {
+            "filas": 9,
+            "nombre": "categorias",
+            "indices": [
+                "categorias_nombre_key",
+                "categorias_pkey"
+            ],
+            "columnas": [
+                {
+                    "pk": true,
+                    "nulo": false,
+                    "tipo": "smallint",
+                    "nombre": "id"
+                },
+                {
+                    "pk": false,
+                    "nulo": false,
+                    "tipo": "text",
+                    "nombre": "nombre"
+                }
+            ],
+            "relaciones": [
+            ],
+            "politicas_rls": [
+                "Admin gestiona categorías",
+                "Lectura pública de categorías"
+            ]
+        },
+        {
+            "filas": 0,
+            "nombre": "fotos_repuesto",
+            "indices": [
+                "fotos_repuesto_pkey",
+                "idx_fotos_repuesto_repuesto_id"
+            ],
+            "columnas": [
+                {
+                    "pk": true,
+                    "nulo": false,
+                    "tipo": "bigint",
+                    "nombre": "id"
+                },
+                {
+                    "pk": false,
+                    "nulo": false,
+                    "tipo": "bigint",
+                    "nombre": "repuesto_id"
+                },
+                {
+                    "pk": false,
+                    "nulo": false,
+                    "tipo": "text",
+                    "nombre": "url"
+                },
+                {
+                    "pk": false,
+                    "nulo": false,
+                    "tipo": "smallint",
+                    "nombre": "orden"
+                },
+                {
+                    "pk": false,
+                    "nulo": false,
+                    "tipo": "timestamp with time zone",
+                    "nombre": "created_at"
+                }
+            ],
+            "relaciones": [
+                {
+                    "columna": "repuesto_id",
+                    "referencia": "repuestos.id"
+                }
+            ],
+            "politicas_rls": [
+                "Admin gestiona fotos",
+                "Lectura pública de fotos"
+            ]
+        },
+        {
+            "filas": 132,
+            "nombre": "modelos",
+            "indices": [
+                "modelos_nombre_key",
+                "modelos_pkey"
+            ],
+            "columnas": [
+                {
+                    "pk": true,
+                    "nulo": false,
+                    "tipo": "bigint",
+                    "nombre": "id"
+                },
+                {
+                    "pk": false,
+                    "nulo": false,
+                    "tipo": "text",
+                    "nombre": "nombre"
+                }
+            ],
+            "relaciones": [
+            ],
+            "politicas_rls": [
+                "Admin gestiona modelos",
+                "Lectura pública de modelos"
+            ]
+        },
+        {
+            "filas": 219,
+            "nombre": "repuesto_modelos",
+            "indices": [
+                "idx_repuesto_modelos_modelo_id",
+                "repuesto_modelos_pkey",
+                "repuesto_modelos_repuesto_modelo_unico"
+            ],
+            "columnas": [
+                {
+                    "pk": true,
+                    "nulo": false,
+                    "tipo": "bigint",
+                    "nombre": "id"
+                },
+                {
+                    "pk": false,
+                    "nulo": false,
+                    "tipo": "bigint",
+                    "nombre": "repuesto_id"
+                },
+                {
+                    "pk": false,
+                    "nulo": false,
+                    "tipo": "bigint",
+                    "nombre": "modelo_id"
+                }
+            ],
+            "relaciones": [
+                {
+                    "columna": "modelo_id",
+                    "referencia": "modelos.id"
+                },
+                {
+                    "columna": "repuesto_id",
+                    "referencia": "repuestos.id"
+                }
+            ],
+            "politicas_rls": [
+                "Admin agrega compatibilidad",
+                "Admin borra compatibilidad",
+                "Admin edita compatibilidad",
+                "Compatibilidad pública de lectura"
+            ]
+        },
+        {
+            "filas": 23,
+            "nombre": "repuestos",
+            "indices": [
+                "idx_repuestos_categoria_id",
+                "repuestos_codigo_key",
+                "repuestos_pkey"
+            ],
+            "columnas": [
+                {
+                    "pk": true,
+                    "nulo": false,
+                    "tipo": "bigint",
+                    "nombre": "id"
+                },
+                {
+                    "pk": false,
+                    "nulo": false,
+                    "tipo": "text",
+                    "nombre": "nombre"
+                },
+                {
+                    "pk": false,
+                    "nulo": true,
+                    "tipo": "numeric(10,2)",
+                    "nombre": "precio"
+                },
+                {
+                    "pk": false,
+                    "nulo": false,
+                    "tipo": "timestamp with time zone",
+                    "nombre": "created_at"
+                },
+                {
+                    "pk": false,
+                    "nulo": true,
+                    "tipo": "text",
+                    "nombre": "codigo"
+                },
+                {
+                    "pk": false,
+                    "nulo": false,
+                    "tipo": "integer",
+                    "nombre": "stock"
+                },
+                {
+                    "pk": false,
+                    "nulo": true,
+                    "tipo": "boolean",
+                    "nombre": "disponible"
+                },
+                {
+                    "pk": false,
+                    "nulo": false,
+                    "tipo": "smallint",
+                    "nombre": "categoria_id"
+                }
+            ],
+            "relaciones": [
+                {
+                    "columna": "categoria_id",
+                    "referencia": "categorias.id"
+                }
+            ],
+            "politicas_rls": [
+                "Admin agrega repuestos",
+                "Admin borra repuestos",
+                "Admin edita repuestos",
+                "Catálogo público de lectura"
+            ]
+        }
+    ],
+    "generado_at": "2026-12-07T00:18:39Z"
+}
