@@ -12,6 +12,22 @@ function crearDbFalsa(respuestas = {}) {
 
   return {
     llamadas,
+    // Imita Supabase Storage: db.storage.from("bucket").upload(...) / remove(...) / getPublicUrl(...)
+    storage: {
+      from(bucket) {
+        return {
+          upload: async (ruta, archivo, opciones) => {
+            llamadas.push({ tabla: `storage:${bucket}`, operacion: "upload", ruta, archivo, opciones });
+            return respuestas["storage.upload"] ?? { data: { path: ruta }, error: null };
+          },
+          remove: async (rutas) => {
+            llamadas.push({ tabla: `storage:${bucket}`, operacion: "remove", rutas });
+            return respuestas["storage.remove"] ?? { data: [], error: null };
+          },
+          getPublicUrl: (ruta) => ({ data: { publicUrl: `https://fotos.test/${bucket}/${ruta}` } }),
+        };
+      },
+    },
     from(tabla) {
       const consulta = { tabla, operacion: "select", datos: null, filtro: null };
       llamadas.push(consulta);
@@ -118,8 +134,9 @@ test("borrar usa el id del repuesto", async () => {
   const db = crearDbFalsa({ "repuestos.delete": { data: [{ id: 7 }], error: null } });
   await crearRepositorioRepuestos(db).borrar(7);
 
-  assert.equal(db.llamadas[0].operacion, "delete");
-  assert.equal(db.llamadas[0].filtro, 7);
+  const borrado = db.llamadas.find((llamada) => llamada.operacion === "delete");
+  assert.equal(borrado.tabla, "repuestos");
+  assert.equal(borrado.filtro, 7);
 });
 
 test("borrar avisa cuando no se borró nada (sin sesión)", async () => {
@@ -135,14 +152,21 @@ test("listarCatalogo traduce las tablas unidas a un repuesto simple", async () =
       nombre: "Bomba de agua",
       categorias: { nombre: "Enfriamiento" },
       repuesto_modelos: [{ modelos: { nombre: "Mercedes-Benz C280" } }, { modelos: { nombre: "Mercedes-Benz C230" } }],
+      fotos_repuesto: [{ url: "b.webp", orden: 1 }, { url: "a.webp", orden: 0 }],
     },
     { id: 2, nombre: "Regulador", categorias: null, repuesto_modelos: [] },
   ];
   const db = crearDbFalsa({ "repuestos.select": { data: filas, error: null } });
 
   assert.deepEqual(await crearRepositorioRepuestos(db).listarCatalogo(), [
-    { id: 1, nombre: "Bomba de agua", categoria: "Enfriamiento", modelos: ["Mercedes-Benz C230", "Mercedes-Benz C280"] },
-    { id: 2, nombre: "Regulador", categoria: null, modelos: [] },
+    {
+      id: 1,
+      nombre: "Bomba de agua",
+      categoria: "Enfriamiento",
+      modelos: ["Mercedes-Benz C230", "Mercedes-Benz C280"],
+      fotos: ["a.webp", "b.webp"],
+    },
+    { id: 2, nombre: "Regulador", categoria: null, modelos: [], fotos: [] },
   ]);
 });
 
@@ -188,4 +212,75 @@ test("listarCategorias avisa si la base de datos falla", async () => {
   const db = crearDbFalsa({ "categorias.select": { data: null, error: { message: "sin conexión" } } });
 
   await assert.rejects(crearRepositorioRepuestos(db).listarCategorias(), /sin conexión/);
+});
+
+// --- Fotos ------------------------------------------------------------------
+
+test("subirFoto sube el archivo y guarda su dirección y ruta", async () => {
+  const db = crearDbFalsa();
+  const archivo = { type: "image/webp" };
+
+  const url = await crearRepositorioRepuestos(db).subirFoto(42, archivo, 0, 1700000000000);
+
+  const subida = db.llamadas[0];
+  assert.equal(subida.operacion, "upload");
+  assert.equal(subida.ruta, "42/1700000000000-0.webp");
+  assert.equal(subida.archivo, archivo);
+  assert.equal(subida.opciones.contentType, "image/webp");
+
+  assert.deepEqual(db.llamadas[1].datos, {
+    repuesto_id: 42,
+    url: "https://fotos.test/fotos-repuestos/42/1700000000000-0.webp",
+    ruta: "42/1700000000000-0.webp",
+    orden: 0,
+  });
+  assert.equal(url, "https://fotos.test/fotos-repuestos/42/1700000000000-0.webp");
+});
+
+test("subirFoto avisa si no se pudo subir el archivo", async () => {
+  const db = crearDbFalsa({ "storage.upload": { data: null, error: { message: "archivo muy grande" } } });
+
+  await assert.rejects(
+    crearRepositorioRepuestos(db).subirFoto(42, {}, 0),
+    /No se pudo subir la foto: archivo muy grande/
+  );
+});
+
+test("subirFoto borra el archivo subido si no se pudo guardar en la tabla", async () => {
+  const db = crearDbFalsa({ "fotos_repuesto.insert": { error: { message: "sin permiso" } } });
+
+  await assert.rejects(crearRepositorioRepuestos(db).subirFoto(42, {}, 0, 1), /sin permiso/);
+
+  const limpieza = db.llamadas.find((llamada) => llamada.operacion === "remove");
+  assert.deepEqual(limpieza.rutas, ["42/1-0.webp"]);
+});
+
+test("borrar también borra los archivos de las fotos del repuesto", async () => {
+  const db = crearDbFalsa({
+    "fotos_repuesto.select": { data: [{ ruta: "7/1-0.webp" }, { ruta: "7/1-1.webp" }], error: null },
+    "repuestos.delete": { data: [{ id: 7 }], error: null },
+  });
+
+  await crearRepositorioRepuestos(db).borrar(7);
+
+  const limpieza = db.llamadas.find((llamada) => llamada.operacion === "remove");
+  assert.deepEqual(limpieza.rutas, ["7/1-0.webp", "7/1-1.webp"]);
+});
+
+test("borrar no toca Storage si el repuesto no tiene fotos", async () => {
+  const db = crearDbFalsa({ "repuestos.delete": { data: [{ id: 7 }], error: null } });
+
+  await crearRepositorioRepuestos(db).borrar(7);
+
+  assert.equal(db.llamadas.some((llamada) => llamada.operacion === "remove"), false);
+});
+
+test("borrar avisa si el repuesto se borró pero sus fotos no", async () => {
+  const db = crearDbFalsa({
+    "fotos_repuesto.select": { data: [{ ruta: "7/1-0.webp" }], error: null },
+    "repuestos.delete": { data: [{ id: 7 }], error: null },
+    "storage.remove": { data: null, error: { message: "sin conexión" } },
+  });
+
+  await assert.rejects(crearRepositorioRepuestos(db).borrar(7), /las fotos no: sin conexión/);
 });
