@@ -11,8 +11,7 @@
 !.yarn/versions
 
 # testing
-/coverage
-lcov.info
+
 
 # next.js
 /.next/
