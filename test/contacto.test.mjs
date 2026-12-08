@@ -18,3 +18,8 @@ test("enlaceWhatsApp incluye el nombre y el código del repuesto en el mensaje",
   assert.match(mensaje, /Bomba de agua/);
   assert.match(mensaje, /P1511/);
 });
+
+test("enlaceWhatsApp pregunta si el repuesto está disponible", () => {
+  const mensaje = decodeURIComponent(enlaceWhatsApp(repuesto, "50499998888").split("text=")[1]);
+  assert.equal(mensaje, 'Hola, vi en la página el repuesto "Bomba de agua" (código P1511). ¿Está disponible?');
+});
