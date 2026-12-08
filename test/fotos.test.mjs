@@ -70,7 +70,7 @@ test("validarFotos cuenta las fotos que ya estaban agregadas", () => {
 // --- rutaFoto: nombre único dentro del bucket --------------------------------
 
 test("rutaFoto guarda cada foto en la carpeta de su repuesto", () => {
-  assert.equal(rutaFoto(42, 0, 1700000000000), "42/1700000000000-0.webp");
+  assert.equal(rutaFoto(42, 0, 1700000000000), "42/1700000000000-0.jpg");
 });
 
 test("rutaFoto da nombres distintos a las fotos del mismo repuesto", () => {
