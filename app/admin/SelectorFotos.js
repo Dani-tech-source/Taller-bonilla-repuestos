@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { validarFotos, MAX_FOTOS } from "../../lib/fotos";
+import { validarFotos, moverFoto, MAX_FOTOS } from "../../lib/fotos";
 
 let contador = 0;
 
@@ -9,6 +9,7 @@ let contador = 0;
 // - "Subir fotos": galería del celular o archivos de la computadora (varias a la vez).
 // - "Tomar foto": en el celular abre la cámara de atrás.
 // - En computadora también se pueden arrastrar fotos al recuadro.
+// - Con las flechas ◀ ▶ se cambia el orden; la primera es la foto principal.
 // Las fotos se guardan en el componente padre (fotos / alCambiar) para que él las suba.
 export default function SelectorFotos({ fotos, alCambiar, deshabilitado = false }) {
   const inputArchivos = useRef(null);
@@ -38,6 +39,10 @@ export default function SelectorFotos({ fotos, alCambiar, deshabilitado = false 
     const foto = fotos.find((f) => f.id === id);
     if (foto) URL.revokeObjectURL(foto.vista);
     alCambiar(fotos.filter((f) => f.id !== id));
+  }
+
+  function mover(desde, hacia) {
+    alCambiar(moverFoto(fotos, desde, hacia));
   }
 
   function alSoltar(evento) {
@@ -108,29 +113,56 @@ export default function SelectorFotos({ fotos, alCambiar, deshabilitado = false 
         />
 
         {fotos.length > 0 && (
-          <ul className="grid grid-cols-3 gap-2">
+          // Las miniaturas no se pueden arrastrar: si se pudiera, al soltarlas dentro
+          // del recuadro el navegador las tomaría como fotos nuevas y se duplicarían.
+          <ul className="grid grid-cols-3 gap-2" onDragStart={(evento) => evento.preventDefault()}>
             {fotos.map((foto, indice) => (
-              <li key={foto.id} className="relative">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={foto.vista}
-                  alt={`Foto ${indice + 1}`}
-                  className="w-full aspect-square object-cover rounded"
-                />
-                {indice === 0 && (
-                  <span className="absolute bottom-1 left-1 bg-gray-900 text-white text-xs px-1.5 py-0.5 rounded">
-                    Principal
-                  </span>
-                )}
-                <button
-                  type="button"
-                  onClick={() => quitar(foto.id)}
-                  disabled={deshabilitado}
-                  aria-label={`Quitar foto ${indice + 1}`}
-                  className="absolute top-1 right-1 bg-white/90 rounded-full w-6 h-6 leading-6 text-center"
-                >
-                  ×
-                </button>
+              <li key={foto.id} className="flex flex-col gap-1">
+                <div className="relative">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={foto.vista}
+                    alt={`Foto ${indice + 1}`}
+                    draggable={false}
+                    className="w-full aspect-square object-cover rounded"
+                  />
+                  {indice === 0 && (
+                    <span className="absolute bottom-1 left-1 bg-gray-900 text-white text-xs px-1.5 py-0.5 rounded">
+                      Principal
+                    </span>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => quitar(foto.id)}
+                    disabled={deshabilitado}
+                    aria-label={`Quitar foto ${indice + 1}`}
+                    className="absolute top-1 right-1 bg-white/90 rounded-full w-6 h-6 leading-6 text-center"
+                  >
+                    ×
+                  </button>
+                </div>
+
+                {/* Cambiar el orden: funciona igual con el dedo y con el mouse */}
+                <div className="flex justify-between">
+                  <button
+                    type="button"
+                    onClick={() => mover(indice, indice - 1)}
+                    disabled={deshabilitado || indice === 0}
+                    aria-label={`Mover foto ${indice + 1} a la izquierda`}
+                    className="border border-gray-300 rounded px-2 text-xs disabled:opacity-30"
+                  >
+                    ◀
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => mover(indice, indice + 1)}
+                    disabled={deshabilitado || indice === fotos.length - 1}
+                    aria-label={`Mover foto ${indice + 1} a la derecha`}
+                    className="border border-gray-300 rounded px-2 text-xs disabled:opacity-30"
+                  >
+                    ▶
+                  </button>
+                </div>
               </li>
             ))}
           </ul>
