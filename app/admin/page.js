@@ -1,13 +1,19 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "../../lib/supabase";
+import { repositorio } from "../../lib/repositorio";
+import Encabezado from "../componentes/Encabezado";
+import Catalogo from "../componentes/Catalogo";
+import PiePagina from "../componentes/PiePagina";
+import Ventana from "../componentes/Ventana";
+import BarraAdmin from "./BarraAdmin";
+import BotonBorrar from "./BotonBorrar";
 import FormularioRepuesto from "./FormularioRepuesto";
-import ListaRepuestosAdmin from "./ListaRepuestosAdmin";
 
-// Panel de administración. Solo se muestra con sesión iniciada;
-// sin sesión, se redirige a /login sin mostrar nada privado.
+// Modo administrador: el mismo catálogo que ve el cliente, con controles extra.
+// Solo se muestra con sesión iniciada; sin sesión, se redirige a /login.
 export default function Admin() {
   const router = useRouter();
   const [sesion, setSesion] = useState(null);
@@ -33,47 +39,94 @@ export default function Admin() {
     if (!cargando && !sesion) router.replace("/login");
   }, [cargando, sesion, router]);
 
-  if (cargando || !sesion) {
-    return <p className="p-6 text-gray-500">Cargando…</p>;
-  }
-
   return (
-    <main className="min-h-screen bg-gray-50">
-      <header className="bg-gray-900 text-white px-6 py-6 text-center">
-        <h1 className="text-2xl font-bold">Administración</h1>
-        <p className="text-gray-300 text-sm mt-1">Repuestos Taller Bonilla</p>
-      </header>
-
-      <section className="max-w-md mx-auto px-4 py-8">
+    <div className="min-h-screen flex flex-col bg-white">
+      <Encabezado />
+      {cargando || !sesion ? (
+        <p className="flex-1 max-w-6xl w-full mx-auto px-5 sm:px-6 py-10 text-suave">Cargando…</p>
+      ) : (
         <PanelAdmin correo={sesion.user.email} />
-      </section>
-    </main>
+      )}
+      <PiePagina />
+    </div>
   );
 }
 
 function PanelAdmin({ correo }) {
-  // Sube de 1 en 1 cada vez que se guarda un repuesto, para recargar la lista
-  const [version, setVersion] = useState(0);
+  const [repuestos, setRepuestos] = useState(null);
+  const [error, setError] = useState("");
+  const [agregando, setAgregando] = useState(false);
+  const [guardando, setGuardando] = useState(false);
+  const [aviso, setAviso] = useState("");
+
+  const recargar = useCallback(() => {
+    repositorio
+      .listarCatalogo()
+      .then(setRepuestos)
+      .catch((e) => setError(e.message));
+  }, []);
+
+  useEffect(() => {
+    recargar();
+  }, [recargar]);
+
+  // Al guardar: recargar el catálogo; si todo salió bien, cerrar la ventana.
+  // Si alguna foto falló, la ventana queda abierta mostrando el aviso.
+  function alGuardar({ nombre, completo }) {
+    recargar();
+    if (completo) {
+      setAgregando(false);
+      setAviso(`"${nombre}" se guardó en el catálogo.`);
+    }
+  }
+
+  async function borrar(repuesto) {
+    await repositorio.borrar(repuesto.id);
+    setRepuestos((actuales) => actuales.filter((r) => r.id !== repuesto.id));
+    setAviso(`"${repuesto.nombre}" se borró del catálogo.`);
+  }
 
   return (
-    <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6 flex flex-col gap-6">
-      <div className="flex items-center justify-between gap-2 text-sm">
-        <p className="text-gray-700">
-          Sesión: <strong>{correo}</strong>
-        </p>
-        <button
-          onClick={() => supabase.auth.signOut()}
-          className="border border-gray-300 rounded px-3 py-1"
-        >
-          Cerrar sesión
-        </button>
-      </div>
+    <>
+      <BarraAdmin
+        correo={correo}
+        alAgregar={() => {
+          setAviso("");
+          setAgregando(true);
+        }}
+        alSalir={() => supabase.auth.signOut()}
+      />
 
-      <FormularioRepuesto alGuardar={() => setVersion(version + 1)} />
+      <main className="flex-1 w-full max-w-6xl mx-auto px-5 sm:px-6 py-10">
+        {aviso && (
+          <div className="mb-6 bg-niebla px-4 py-3 text-sm flex justify-between gap-4" role="status">
+            <span>{aviso}</span>
+            <button type="button" onClick={() => setAviso("")} aria-label="Cerrar aviso" className="cursor-pointer">
+              ×
+            </button>
+          </div>
+        )}
 
-      <hr className="border-gray-200" />
+        {error && <p className="text-agotado">No se pudo cargar el catálogo: {error}</p>}
+        {!error && !repuestos && <p className="text-suave">Cargando repuestos…</p>}
+        {repuestos && (
+          <Catalogo
+            repuestos={repuestos}
+            accionesDe={(repuesto) => <BotonBorrar repuesto={repuesto} alBorrar={borrar} />}
+          />
+        )}
+      </main>
 
-      <ListaRepuestosAdmin version={version} />
-    </div>
+      <Ventana
+        abierta={agregando}
+        alCerrar={() => setAgregando(false)}
+        titulo="Agregar repuesto"
+        ancha
+        cerrarAfuera={false}
+        bloqueada={guardando}
+      >
+        <FormularioRepuesto alGuardar={alGuardar} alCambiarGuardando={setGuardando} />
+      </Ventana>
+    </>
   );
 }
