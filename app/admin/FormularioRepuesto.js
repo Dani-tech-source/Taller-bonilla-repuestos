@@ -15,10 +15,12 @@ const VACIO = {
   modelos: "",
 };
 
-export default function FormularioRepuesto({ alGuardar }) {
+// Formulario para agregar un repuesto con sus fotos.
+// Avisa con alGuardar({ nombre, completo }) — "completo" es falso si alguna foto no se subió.
+// alCambiarGuardando avisa mientras se guarda, para que la ventana no se pueda cerrar.
+export default function FormularioRepuesto({ alGuardar, alCambiarGuardando }) {
   const [campos, setCampos] = useState(VACIO);
   const [errores, setErrores] = useState([]);
-  const [mensaje, setMensaje] = useState("");
   const [guardando, setGuardando] = useState(false);
   const [categorias, setCategorias] = useState([]);
   const [fotos, setFotos] = useState([]);
@@ -39,13 +41,13 @@ export default function FormularioRepuesto({ alGuardar }) {
 
   async function guardar(evento) {
     evento.preventDefault();
-    setMensaje("");
 
     const { errores, datos } = validarRepuesto(campos);
     setErrores(errores);
     if (errores.length > 0) return;
 
     setGuardando(true);
+    alCambiarGuardando?.(true);
 
     let repuestoId;
     try {
@@ -53,6 +55,7 @@ export default function FormularioRepuesto({ alGuardar }) {
     } catch (error) {
       setErrores([error.message]);
       setGuardando(false);
+      alCambiarGuardando?.(false);
       return;
     }
 
@@ -73,24 +76,22 @@ export default function FormularioRepuesto({ alGuardar }) {
       setErrores([
         `"${datos.nombre}" se guardó, pero no se pudo subir la foto ${fallidas.join(", ")}.`,
       ]);
-    } else {
-      setMensaje(`"${datos.nombre}" se guardó en el catálogo.`);
     }
 
     fotos.forEach((foto) => URL.revokeObjectURL(foto.vista));
     setFotos([]);
-    alGuardar?.();
     setCampos(VACIO);
     setGuardando(false);
+    alCambiarGuardando?.(false);
+    alGuardar?.({ nombre: datos.nombre, completo: fallidas.length === 0 });
   }
 
-  const estiloCampo = "border border-gray-300 rounded px-3 py-2";
-  const estiloEtiqueta = "flex flex-col gap-1 text-sm text-gray-700";
+  const estiloCampo =
+    "border border-plata bg-white px-3 py-2.5 text-base text-tinta outline-none focus:border-negro";
+  const estiloEtiqueta = "flex flex-col gap-1.5 text-sm text-suave";
 
   return (
-    <form onSubmit={guardar} className="flex flex-col gap-4">
-      <h2 className="font-semibold text-gray-900">Agregar repuesto</h2>
-
+    <form onSubmit={guardar} className="flex flex-col gap-5">
       <label className={estiloEtiqueta}>
         Nombre *
         <input name="nombre" value={campos.nombre} onChange={cambiar} className={estiloCampo} />
@@ -109,7 +110,7 @@ export default function FormularioRepuesto({ alGuardar }) {
             type="number"
             min="0"
             step="0.01"
-            placeholder="Vacío = consultar"
+            placeholder="Opcional"
             value={campos.precio}
             onChange={cambiar}
             className={estiloCampo}
@@ -157,19 +158,17 @@ export default function FormularioRepuesto({ alGuardar }) {
       <SelectorFotos fotos={fotos} alCambiar={setFotos} deshabilitado={guardando} />
 
       {errores.length > 0 && (
-        <ul className="text-sm text-red-600 list-disc list-inside">
+        <ul className="text-sm text-agotado list-disc list-inside">
           {errores.map((error) => (
             <li key={error}>{error}</li>
           ))}
         </ul>
       )}
 
-      {mensaje && <p className="text-sm text-green-700">{mensaje}</p>}
-
       <button
         type="submit"
         disabled={guardando}
-        className="bg-gray-900 text-white rounded px-4 py-2 font-medium disabled:opacity-50"
+        className="bg-negro text-white px-4 py-3 font-medium cursor-pointer disabled:opacity-50"
       >
         {guardando ? progreso || "Guardando…" : "Guardar repuesto"}
       </button>
