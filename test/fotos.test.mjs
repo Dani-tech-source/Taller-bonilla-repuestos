@@ -1,7 +1,7 @@
 // Tests de las reglas de las fotos (escritos ANTES de la función: TDD)
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { calcularTamano, validarFotos, rutaFoto, MAX_FOTOS, LADO_MAXIMO } from "../lib/fotos.js";
+import { calcularTamano, validarFotos, rutaFoto, moverFoto, MAX_FOTOS, LADO_MAXIMO } from "../lib/fotos.js";
 
 // Un "archivo" de prueba: solo importan el tipo y el tamaño
 const foto = (tipo = "image/jpeg", bytes = 3_000_000) => ({ type: tipo, size: bytes });
@@ -75,4 +75,32 @@ test("rutaFoto guarda cada foto en la carpeta de su repuesto", () => {
 
 test("rutaFoto da nombres distintos a las fotos del mismo repuesto", () => {
   assert.notEqual(rutaFoto(42, 0, 1700000000000), rutaFoto(42, 1, 1700000000000));
+});
+
+// --- moverFoto: cambiar el orden con las flechas ----------------------------
+
+test("moverFoto mueve una foto un lugar a la izquierda", () => {
+  assert.deepEqual(moverFoto(["a", "b", "c"], 2, 1), ["a", "c", "b"]);
+});
+
+test("moverFoto mueve una foto un lugar a la derecha", () => {
+  assert.deepEqual(moverFoto(["a", "b", "c"], 0, 1), ["b", "a", "c"]);
+});
+
+test("moverFoto puede llevar una foto al primer lugar (principal)", () => {
+  assert.deepEqual(moverFoto(["a", "b", "c"], 2, 0), ["c", "a", "b"]);
+});
+
+test("moverFoto no saca la primera foto por la izquierda", () => {
+  assert.deepEqual(moverFoto(["a", "b", "c"], 0, -1), ["a", "b", "c"]);
+});
+
+test("moverFoto no saca la última foto por la derecha", () => {
+  assert.deepEqual(moverFoto(["a", "b", "c"], 2, 3), ["a", "b", "c"]);
+});
+
+test("moverFoto no modifica la lista original", () => {
+  const original = ["a", "b", "c"];
+  moverFoto(original, 0, 1);
+  assert.deepEqual(original, ["a", "b", "c"]);
 });
