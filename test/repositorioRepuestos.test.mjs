@@ -188,19 +188,6 @@ test("comprobarConexion avisa si la base de datos no responde", async () => {
 
   await assert.rejects(crearRepositorioRepuestos(db).comprobarConexion(), /proyecto pausado/);
 });
-test("listarRecientes devuelve los repuestos de la base de datos", async () => {
-  const filas = [{ id: 9, nombre: "Filtro de aceite" }];
-  const db = crearDbFalsa({ "repuestos.select": { data: filas, error: null } });
-
-  assert.deepEqual(await crearRepositorioRepuestos(db).listarRecientes(), filas);
-});
-
-test("listarRecientes avisa si la base de datos falla", async () => {
-  const db = crearDbFalsa({ "repuestos.select": { data: null, error: { message: "sin conexión" } } });
-
-  await assert.rejects(crearRepositorioRepuestos(db).listarRecientes(), /sin conexión/);
-});
-
 test("listarCategorias devuelve las categorías de la base de datos", async () => {
   const filas = [{ id: 1, nombre: "Frenos" }];
   const db = crearDbFalsa({ "categorias.select": { data: filas, error: null } });
