@@ -53,10 +53,10 @@ export default function SelectorFotos({ fotos, alCambiar, deshabilitado = false 
 
   const lleno = fotos.length >= MAX_FOTOS;
   const estiloBoton =
-    "border border-gray-300 rounded px-3 py-2 text-sm bg-white disabled:opacity-50";
+    "border border-negro px-3 py-2 text-sm bg-white text-negro cursor-pointer disabled:opacity-40";
 
   return (
-    <div className="flex flex-col gap-2 text-sm text-gray-700">
+    <div className="flex flex-col gap-1.5 text-sm text-suave">
       <span>
         Fotos ({fotos.length} de {MAX_FOTOS})
       </span>
@@ -68,8 +68,8 @@ export default function SelectorFotos({ fotos, alCambiar, deshabilitado = false 
         }}
         onDragLeave={() => setArrastrando(false)}
         onDrop={alSoltar}
-        className={`rounded border-2 border-dashed p-3 flex flex-col gap-3 ${
-          arrastrando ? "border-gray-900 bg-gray-50" : "border-gray-300"
+        className={`border border-dashed p-3 flex flex-col gap-3 ${
+          arrastrando ? "border-negro bg-niebla" : "border-plata"
         }`}
       >
         <div className="flex flex-wrap gap-2">
@@ -89,7 +89,7 @@ export default function SelectorFotos({ fotos, alCambiar, deshabilitado = false 
           >
             Tomar foto
           </button>
-          <span className="self-center text-xs text-gray-500 hidden sm:inline">
+          <span className="self-center text-xs text-suave hidden sm:inline">
             o arrastrá las fotos aquí
           </span>
         </div>
@@ -124,10 +124,10 @@ export default function SelectorFotos({ fotos, alCambiar, deshabilitado = false 
                     src={foto.vista}
                     alt={`Foto ${indice + 1}`}
                     draggable={false}
-                    className="w-full aspect-square object-cover rounded"
+                    className="w-full aspect-square object-cover bg-niebla"
                   />
                   {indice === 0 && (
-                    <span className="absolute bottom-1 left-1 bg-gray-900 text-white text-xs px-1.5 py-0.5 rounded">
+                    <span className="absolute bottom-1 left-1 bg-negro text-white text-xs px-1.5 py-0.5">
                       Principal
                     </span>
                   )}
@@ -149,7 +149,7 @@ export default function SelectorFotos({ fotos, alCambiar, deshabilitado = false 
                     onClick={() => mover(indice, indice - 1)}
                     disabled={deshabilitado || indice === 0}
                     aria-label={`Mover foto ${indice + 1} a la izquierda`}
-                    className="border border-gray-300 rounded px-2 text-xs disabled:opacity-30"
+                    className="border border-plata px-2 text-xs text-negro disabled:opacity-30"
                   >
                     ◀
                   </button>
@@ -158,7 +158,7 @@ export default function SelectorFotos({ fotos, alCambiar, deshabilitado = false 
                     onClick={() => mover(indice, indice + 1)}
                     disabled={deshabilitado || indice === fotos.length - 1}
                     aria-label={`Mover foto ${indice + 1} a la derecha`}
-                    className="border border-gray-300 rounded px-2 text-xs disabled:opacity-30"
+                    className="border border-plata px-2 text-xs text-negro disabled:opacity-30"
                   >
                     ▶
                   </button>
@@ -170,7 +170,7 @@ export default function SelectorFotos({ fotos, alCambiar, deshabilitado = false 
       </div>
 
       {errores.length > 0 && (
-        <ul className="text-red-600 list-disc list-inside">
+        <ul className="text-agotado list-disc list-inside">
           {errores.map((error) => (
             <li key={error}>{error}</li>
           ))}
