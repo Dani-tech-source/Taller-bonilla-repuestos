@@ -1,0 +1,149 @@
+"use client";
+
+import { useRef, useState } from "react";
+import { validarFotos, MAX_FOTOS } from "../../lib/fotos";
+
+let contador = 0;
+
+// Selector de fotos para un repuesto.
+// - "Subir fotos": galería del celular o archivos de la computadora (varias a la vez).
+// - "Tomar foto": en el celular abre la cámara de atrás.
+// - En computadora también se pueden arrastrar fotos al recuadro.
+// Las fotos se guardan en el componente padre (fotos / alCambiar) para que él las suba.
+export default function SelectorFotos({ fotos, alCambiar, deshabilitado = false }) {
+  const inputArchivos = useRef(null);
+  const inputCamara = useRef(null);
+  const [errores, setErrores] = useState([]);
+  const [arrastrando, setArrastrando] = useState(false);
+
+  function agregar(lista) {
+    const { aceptadas, errores } = validarFotos([...lista], fotos.length);
+    setErrores(errores);
+    if (aceptadas.length === 0) return;
+
+    const nuevas = aceptadas.map((archivo) => ({
+      id: `foto-${Date.now()}-${contador++}`,
+      archivo,
+      vista: URL.createObjectURL(archivo), // miniatura temporal en el navegador
+    }));
+    alCambiar([...fotos, ...nuevas]);
+  }
+
+  function alEscoger(evento) {
+    agregar(evento.target.files);
+    evento.target.value = ""; // permite volver a escoger la misma foto
+  }
+
+  function quitar(id) {
+    const foto = fotos.find((f) => f.id === id);
+    if (foto) URL.revokeObjectURL(foto.vista);
+    alCambiar(fotos.filter((f) => f.id !== id));
+  }
+
+  function alSoltar(evento) {
+    evento.preventDefault();
+    setArrastrando(false);
+    if (!deshabilitado) agregar(evento.dataTransfer.files);
+  }
+
+  const lleno = fotos.length >= MAX_FOTOS;
+  const estiloBoton =
+    "border border-gray-300 rounded px-3 py-2 text-sm bg-white disabled:opacity-50";
+
+  return (
+    <div className="flex flex-col gap-2 text-sm text-gray-700">
+      <span>
+        Fotos ({fotos.length} de {MAX_FOTOS})
+      </span>
+
+      <div
+        onDragOver={(evento) => {
+          evento.preventDefault();
+          setArrastrando(true);
+        }}
+        onDragLeave={() => setArrastrando(false)}
+        onDrop={alSoltar}
+        className={`rounded border-2 border-dashed p-3 flex flex-col gap-3 ${
+          arrastrando ? "border-gray-900 bg-gray-50" : "border-gray-300"
+        }`}
+      >
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => inputArchivos.current.click()}
+            disabled={deshabilitado || lleno}
+            className={estiloBoton}
+          >
+            Subir fotos
+          </button>
+          <button
+            type="button"
+            onClick={() => inputCamara.current.click()}
+            disabled={deshabilitado || lleno}
+            className={estiloBoton}
+          >
+            Tomar foto
+          </button>
+          <span className="self-center text-xs text-gray-500 hidden sm:inline">
+            o arrastrá las fotos aquí
+          </span>
+        </div>
+
+        {/* Inputs escondidos: los botones de arriba los abren */}
+        <input
+          ref={inputArchivos}
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
+          multiple
+          onChange={alEscoger}
+          className="hidden"
+        />
+        <input
+          ref={inputCamara}
+          type="file"
+          accept="image/*"
+          capture="environment"
+          onChange={alEscoger}
+          className="hidden"
+        />
+
+        {fotos.length > 0 && (
+          <ul className="grid grid-cols-3 gap-2">
+            {fotos.map((foto, indice) => (
+              <li key={foto.id} className="relative">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={foto.vista}
+                  alt={`Foto ${indice + 1}`}
+                  className="w-full aspect-square object-cover rounded"
+                />
+                {indice === 0 && (
+                  <span className="absolute bottom-1 left-1 bg-gray-900 text-white text-xs px-1.5 py-0.5 rounded">
+                    Principal
+                  </span>
+                )}
+                <button
+                  type="button"
+                  onClick={() => quitar(foto.id)}
+                  disabled={deshabilitado}
+                  aria-label={`Quitar foto ${indice + 1}`}
+                  className="absolute top-1 right-1 bg-white/90 rounded-full w-6 h-6 leading-6 text-center"
+                >
+                  ×
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
+      {errores.length > 0 && (
+        <ul className="text-red-600 list-disc list-inside">
+          {errores.map((error) => (
+            <li key={error}>{error}</li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
