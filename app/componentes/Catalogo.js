@@ -32,7 +32,9 @@ function guardarEnLaDireccion(filtros) {
 
 // Catálogo interactivo: guarda los filtros y filtra en el navegador, al instante,
 // sin volver a consultar la base de datos.
-export default function Catalogo({ repuestos }) {
+// "accionesDe" (opcional) devuelve los botones extra de cada tarjeta: así el mismo
+// catálogo sirve para el cliente y para el modo administrador.
+export default function Catalogo({ repuestos, accionesDe }) {
   const [filtros, setFiltros] = useState(SIN_FILTROS);
   const [repuestoModelos, setRepuestoModelos] = useState(null);
 
@@ -64,6 +66,14 @@ export default function Catalogo({ repuestos }) {
     guardarEnLaDireccion(SIN_FILTROS);
   }
 
+  if (repuestos.length === 0) {
+    return (
+      <div className="mt-6 text-center">
+        <p className="font-serif text-2xl">Todavía no hay repuestos publicados</p>
+      </div>
+    );
+  }
+
   return (
     <>
       <BarraFiltros
@@ -79,7 +89,12 @@ export default function Catalogo({ repuestos }) {
       {resultados.length > 0 ? (
         <div className="mt-8 grid grid-cols-2 gap-x-4 gap-y-10 sm:grid-cols-3 sm:gap-x-8 sm:gap-y-12 lg:grid-cols-4">
           {resultados.map((repuesto) => (
-            <TarjetaRepuesto key={repuesto.id} repuesto={repuesto} alVerModelos={setRepuestoModelos} />
+            <TarjetaRepuesto
+              key={repuesto.id}
+              repuesto={repuesto}
+              alVerModelos={setRepuestoModelos}
+              acciones={accionesDe?.(repuesto)}
+            />
           ))}
         </div>
       ) : (

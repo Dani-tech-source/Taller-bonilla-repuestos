@@ -4,7 +4,8 @@ import IconoCamara from "./IconoCamara";
 
 // Una tarjeta del catálogo. No guarda estado: solo muestra el repuesto
 // y avisa con "alVerModelos" cuando el cliente quiere ver los modelos.
-export default function TarjetaRepuesto({ repuesto, alVerModelos }) {
+// "acciones" son botones extra al final de la tarjeta (en modo administrador: Borrar).
+export default function TarjetaRepuesto({ repuesto, alVerModelos, acciones }) {
   const agotado = repuesto.stock === 0;
   const foto = repuesto.fotos?.[0];
   const cantidadModelos = repuesto.modelos?.length ?? 0;
@@ -55,6 +56,8 @@ export default function TarjetaRepuesto({ repuesto, alVerModelos }) {
             </a>
           )}
         </div>
+
+        {acciones && <div className="mt-3 pt-3 border-t border-niebla">{acciones}</div>}
       </div>
     </article>
   );
