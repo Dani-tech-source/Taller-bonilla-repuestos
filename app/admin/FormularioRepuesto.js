@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import { repositorio } from "../../lib/repositorio";
 import { limpiarModelos, validarRepuesto } from "../../lib/repuestos";
+import { comprimirImagen } from "./comprimirImagen";
+import SelectorFotos from "./SelectorFotos";
 
 const VACIO = {
   nombre: "",
@@ -19,6 +21,8 @@ export default function FormularioRepuesto({ alGuardar }) {
   const [mensaje, setMensaje] = useState("");
   const [guardando, setGuardando] = useState(false);
   const [categorias, setCategorias] = useState([]);
+  const [fotos, setFotos] = useState([]);
+  const [progreso, setProgreso] = useState("");
 
   // Las categorías vienen de la base de datos: agregar una nueva no requiere cambiar el código
   useEffect(() => {
@@ -43,16 +47,39 @@ export default function FormularioRepuesto({ alGuardar }) {
 
     setGuardando(true);
 
-       try {
-      await repositorio.crear(datos, limpiarModelos(campos.modelos));
+    let repuestoId;
+    try {
+      repuestoId = await repositorio.crear(datos, limpiarModelos(campos.modelos));
     } catch (error) {
       setErrores([error.message]);
       setGuardando(false);
       return;
     }
 
-    setMensaje(`"${datos.nombre}" se guardó en el catálogo.`);
-        alGuardar?.();
+    // Comprimir y subir cada foto. Si una falla, el repuesto igual queda guardado.
+    const fallidas = [];
+    for (const [indice, foto] of fotos.entries()) {
+      setProgreso(`Subiendo foto ${indice + 1} de ${fotos.length}…`);
+      try {
+        const comprimida = await comprimirImagen(foto.archivo);
+        await repositorio.subirFoto(repuestoId, comprimida, indice);
+      } catch {
+        fallidas.push(indice + 1);
+      }
+    }
+    setProgreso("");
+
+    if (fallidas.length > 0) {
+      setErrores([
+        `"${datos.nombre}" se guardó, pero no se pudo subir la foto ${fallidas.join(", ")}.`,
+      ]);
+    } else {
+      setMensaje(`"${datos.nombre}" se guardó en el catálogo.`);
+    }
+
+    fotos.forEach((foto) => URL.revokeObjectURL(foto.vista));
+    setFotos([]);
+    alGuardar?.();
     setCampos(VACIO);
     setGuardando(false);
   }
@@ -127,6 +154,8 @@ export default function FormularioRepuesto({ alGuardar }) {
         />
       </label>
 
+      <SelectorFotos fotos={fotos} alCambiar={setFotos} deshabilitado={guardando} />
+
       {errores.length > 0 && (
         <ul className="text-sm text-red-600 list-disc list-inside">
           {errores.map((error) => (
@@ -142,7 +171,7 @@ export default function FormularioRepuesto({ alGuardar }) {
         disabled={guardando}
         className="bg-gray-900 text-white rounded px-4 py-2 font-medium disabled:opacity-50"
       >
-        {guardando ? "Guardando…" : "Guardar repuesto"}
+        {guardando ? progreso || "Guardando…" : "Guardar repuesto"}
       </button>
     </form>
   );
