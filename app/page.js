@@ -52,6 +52,24 @@ export default async function Home() {
                     key={r.id}
                     className="bg-white rounded-lg shadow-sm border border-gray-200 p-4 flex flex-col"
                   >
+                    {/* Foto principal (la primera). Sin foto: espacio con ícono de cámara */}
+                    {r.fotos.length > 0 ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={r.fotos[0]}
+                        alt={r.nombre}
+                        loading="lazy"
+                        className="w-full aspect-[4/3] object-cover rounded mb-3 bg-gray-100"
+                      />
+                    ) : (
+                      <div className="w-full aspect-[4/3] rounded mb-3 bg-gray-100 flex items-center justify-center text-gray-400">
+                        <svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
+                          <path d="M4 8h3l2-2.5h6L17 8h3v11H4z" />
+                          <circle cx="12" cy="13" r="3.5" />
+                        </svg>
+                      </div>
+                    )}
+
                     <div className="flex items-start justify-between gap-2">
                       <h2 className="font-semibold text-gray-900">
                         {r.nombre}
