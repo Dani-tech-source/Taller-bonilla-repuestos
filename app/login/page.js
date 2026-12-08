@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "../../lib/supabase";
+import Encabezado from "../componentes/Encabezado";
 
 // Página de inicio de sesión del administrador.
 // El formulario se muestra de inmediato; si ya hay sesión, se va directo al panel.
@@ -42,21 +43,22 @@ export default function Login() {
     router.replace("/admin");
   }
 
+  const estiloEtiqueta = "flex flex-col gap-1.5 text-sm text-suave";
+  const estiloCampo =
+    "border border-plata bg-white px-3 py-2.5 text-base text-tinta outline-none focus:border-negro";
+
   return (
-    <main className="min-h-screen bg-gray-50">
-      <header className="bg-gray-900 text-white px-6 py-6 text-center">
-        <h1 className="text-2xl font-bold">Administración</h1>
-        <p className="text-gray-300 text-sm mt-1">Repuestos Taller Bonilla</p>
-      </header>
+    <div className="min-h-screen flex flex-col bg-niebla">
+      <Encabezado />
 
-      <section className="max-w-md mx-auto px-4 py-8">
-        <form
-          onSubmit={iniciarSesion}
-          className="bg-white rounded-lg shadow-sm border border-gray-200 p-6 flex flex-col gap-4"
-        >
-          <h2 className="font-semibold text-gray-900">Iniciar sesión</h2>
+      <main className="flex-1 w-full max-w-sm mx-auto px-5 py-12">
+        <form onSubmit={iniciarSesion} className="bg-white p-6 sm:p-8 flex flex-col gap-5">
+          <div>
+            <h2 className="font-serif font-semibold text-3xl">Acceso del taller</h2>
+            <p className="text-sm text-suave mt-1">Para publicar y administrar repuestos.</p>
+          </div>
 
-          <label className="flex flex-col gap-1 text-sm text-gray-700">
+          <label className={estiloEtiqueta}>
             Correo
             <input
               type="email"
@@ -65,11 +67,11 @@ export default function Login() {
               required
               value={correo}
               onChange={(e) => setCorreo(e.target.value)}
-              className="border border-gray-300 rounded px-3 py-2"
+              className={estiloCampo}
             />
           </label>
 
-          <label className="flex flex-col gap-1 text-sm text-gray-700">
+          <label className={estiloEtiqueta}>
             Contraseña
             <input
               type="password"
@@ -78,21 +80,21 @@ export default function Login() {
               required
               value={contrasena}
               onChange={(e) => setContrasena(e.target.value)}
-              className="border border-gray-300 rounded px-3 py-2"
+              className={estiloCampo}
             />
           </label>
 
-          {error && <p className="text-sm text-red-600">{error}</p>}
+          {error && <p className="text-sm text-agotado">{error}</p>}
 
           <button
             type="submit"
             disabled={enviando}
-            className="bg-gray-900 text-white rounded px-4 py-2 font-medium disabled:opacity-50"
+            className="bg-negro text-white px-4 py-3 font-medium cursor-pointer disabled:opacity-50"
           >
             {enviando ? "Entrando…" : "Entrar"}
           </button>
         </form>
-      </section>
-    </main>
+      </main>
+    </div>
   );
 }
