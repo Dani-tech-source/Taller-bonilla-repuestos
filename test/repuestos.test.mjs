@@ -1,7 +1,7 @@
 // Tests unitarios de las reglas del negocio de los repuestos
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { limpiarModelos, validarRepuesto } from "../lib/repuestos.js";
+import { limpiarModelos, validarRepuesto, camposDeRepuesto } from "../lib/repuestos.js";
 
 // Un repuesto con todos los datos correctos, para modificar en cada test
 const valido = {
@@ -77,4 +77,48 @@ test("validarRepuesto convierte la categoría escogida en número", () => {
 test("validarRepuesto rechaza cuando no se escogió categoría", () => {
   assert.equal(validarRepuesto({ ...valido, categoriaId: "" }).errores.length, 1);
   assert.equal(validarRepuesto({ ...valido, categoriaId: "abc" }).errores.length, 1);
+});
+
+// --- Llenar el formulario para editar ---
+
+const categorias = [
+  { id: 1, nombre: "Frenos" },
+  { id: 3, nombre: "Enfriamiento" },
+];
+
+test("camposDeRepuesto llena el formulario con los datos del repuesto", () => {
+  const repuesto = {
+    id: 7,
+    nombre: "Bomba de agua",
+    codigo: "P1511",
+    precio: 4050,
+    stock: 1,
+    categoria: "Enfriamiento",
+    modelos: ["Mercedes-Benz C230", "Mercedes-Benz C280"],
+  };
+
+  assert.deepEqual(camposDeRepuesto(repuesto, categorias), {
+    nombre: "Bomba de agua",
+    codigo: "P1511",
+    precio: "4050",
+    stock: "1",
+    categoriaId: "3",
+    modelos: "Mercedes-Benz C230\nMercedes-Benz C280",
+  });
+});
+
+test("camposDeRepuesto deja vacío el precio cuando es 'Consultar precio'", () => {
+  const repuesto = { nombre: "X", codigo: "Y", precio: null, stock: 0, categoria: "Frenos", modelos: [] };
+
+  const campos = camposDeRepuesto(repuesto, categorias);
+
+  assert.equal(campos.precio, "");
+  assert.equal(campos.stock, "0");
+  assert.equal(campos.modelos, "");
+});
+
+test("camposDeRepuesto deja la categoría sin escoger si ya no existe", () => {
+  const repuesto = { nombre: "X", codigo: "Y", precio: 1, stock: 1, categoria: "Borrada", modelos: [] };
+
+  assert.equal(camposDeRepuesto(repuesto, categorias).categoriaId, "");
 });
