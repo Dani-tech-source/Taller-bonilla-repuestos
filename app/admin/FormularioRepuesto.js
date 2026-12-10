@@ -49,7 +49,9 @@ export default function FormularioRepuesto({ repuesto, alGuardar, alCambiarGuard
   // Al editar, traer las fotos guardadas con su id y ruta
   useEffect(() => {
     if (!repuesto) return;
-    cargarFotosGuardadas(repuesto.id);
+        // "void": a propósito no se espera la promesa; cargarFotosGuardadas ya maneja sus errores
+    void cargarFotosGuardadas(repuesto.id);
+   void cargarFotosGuardadas(repuesto.id);
   }, [repuesto]);
 
   async function cargarFotosGuardadas(repuestoId) {
