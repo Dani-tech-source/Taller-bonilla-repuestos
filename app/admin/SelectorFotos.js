@@ -11,6 +11,7 @@ let contador = 0;
 // - En computadora también se pueden arrastrar fotos al recuadro.
 // - Con las flechas ◀ ▶ se cambia el orden; la primera es la foto principal.
 // Las fotos se guardan en el componente padre (fotos / alCambiar) para que él las suba.
+// Cada foto es nueva ({ id, archivo, vista }) o ya guardada ({ id, guardada, vista }).
 export default function SelectorFotos({ fotos, alCambiar, deshabilitado = false }) {
   const inputArchivos = useRef(null);
   const inputCamara = useRef(null);
@@ -37,7 +38,9 @@ export default function SelectorFotos({ fotos, alCambiar, deshabilitado = false 
 
   function quitar(id) {
     const foto = fotos.find((f) => f.id === id);
-    if (foto) URL.revokeObjectURL(foto.vista);
+    // Solo las fotos nuevas tienen una miniatura temporal que liberar;
+    // las ya guardadas muestran su dirección de Supabase.
+    if (foto?.archivo) URL.revokeObjectURL(foto.vista);
     alCambiar(fotos.filter((f) => f.id !== id));
   }
 
