@@ -59,6 +59,11 @@ function crearDbFalsa(respuestas = {}) {
           consulta.operacion = "delete";
           return cadena;
         },
+        // .in("id", [1, 2]): guarda la lista de id
+        in: (_columna, valores) => {
+          consulta.filtroLista = valores;
+          return cadena;
+        },
         // .not("modelo_id", "in", "(5,6)"): guarda qué se excluye
         not: (_columna, _operador, valor) => {
           consulta.excluir = valor;
@@ -410,4 +415,100 @@ test("cambiarStock avisa si la base de datos falla", async () => {
   const db = crearDbFalsa({ "repuestos.update": { data: null, error: { message: "sin conexión" } } });
 
   await assert.rejects(crearRepositorioRepuestos(db).cambiarStock(7, 2), /No se pudo cambiar el stock: sin conexión/);
+});
+
+// --- Editar fotos ---
+
+test("listarFotos devuelve las fotos del repuesto con su id y ruta", async () => {
+  const filas = [{ id: 10, url: "https://x/a.jpg", ruta: "7/a.jpg", orden: 0 }];
+  const db = crearDbFalsa({ "fotos_repuesto.select": { data: filas, error: null } });
+
+  const fotos = await crearRepositorioRepuestos(db).listarFotos(7);
+
+  assert.deepEqual(fotos, filas);
+  assert.equal(db.llamadas[0].filtro, 7);
+});
+
+test("listarFotos avisa si la base de datos falla", async () => {
+  const db = crearDbFalsa({ "fotos_repuesto.select": { data: null, error: { message: "sin conexión" } } });
+
+  await assert.rejects(crearRepositorioRepuestos(db).listarFotos(7), /No se pudieron cargar las fotos: sin conexión/);
+});
+
+test("ordenarFotos cambia la posición de cada foto indicada", async () => {
+  const db = crearDbFalsa();
+
+  await crearRepositorioRepuestos(db).ordenarFotos([
+    { id: 11, orden: 0 },
+    { id: 12, orden: 1 },
+  ]);
+
+  assert.deepEqual(
+    db.llamadas.map((llamada) => [llamada.operacion, llamada.filtro, llamada.datos]),
+    [
+      ["update", 11, { orden: 0 }],
+      ["update", 12, { orden: 1 }],
+    ]
+  );
+});
+
+test("ordenarFotos sin cambios no toca la base", async () => {
+  const db = crearDbFalsa();
+
+  await crearRepositorioRepuestos(db).ordenarFotos([]);
+
+  assert.equal(db.llamadas.length, 0);
+});
+
+test("ordenarFotos avisa si no se pudo cambiar el orden", async () => {
+  const db = crearDbFalsa({ "fotos_repuesto.update": { data: null, error: { message: "sin permiso" } } });
+
+  await assert.rejects(
+    crearRepositorioRepuestos(db).ordenarFotos([{ id: 11, orden: 0 }]),
+    /No se pudo cambiar el orden de las fotos: sin permiso/
+  );
+});
+
+test("borrarFotos borra las filas y después los archivos", async () => {
+  const db = crearDbFalsa({ "fotos_repuesto.delete": { data: [{ id: 10 }, { id: 11 }], error: null } });
+
+  await crearRepositorioRepuestos(db).borrarFotos([
+    { id: 10, ruta: "7/a.jpg" },
+    { id: 11, ruta: "7/b.jpg" },
+  ]);
+
+  assert.equal(db.llamadas[0].operacion, "delete");
+  assert.deepEqual(db.llamadas[0].filtroLista, [10, 11]);
+  assert.equal(db.llamadas[1].operacion, "remove");
+  assert.deepEqual(db.llamadas[1].rutas, ["7/a.jpg", "7/b.jpg"]);
+});
+
+test("borrarFotos sin fotos no toca la base ni Storage", async () => {
+  const db = crearDbFalsa();
+
+  await crearRepositorioRepuestos(db).borrarFotos([]);
+
+  assert.equal(db.llamadas.length, 0);
+});
+
+test("borrarFotos avisa y no toca Storage si no se pudieron quitar las filas", async () => {
+  const db = crearDbFalsa({ "fotos_repuesto.delete": { data: null, error: { message: "sin permiso" } } });
+
+  await assert.rejects(
+    crearRepositorioRepuestos(db).borrarFotos([{ id: 10, ruta: "7/a.jpg" }]),
+    /No se pudieron quitar las fotos: sin permiso/
+  );
+  assert.equal(db.llamadas.some((llamada) => llamada.operacion === "remove"), false);
+});
+
+test("borrarFotos avisa si se quitaron las fotos pero sus archivos no", async () => {
+  const db = crearDbFalsa({
+    "fotos_repuesto.delete": { data: [{ id: 10 }], error: null },
+    "storage.remove": { data: null, error: { message: "sin conexión" } },
+  });
+
+  await assert.rejects(
+    crearRepositorioRepuestos(db).borrarFotos([{ id: 10, ruta: "7/a.jpg" }]),
+    /sus archivos no: sin conexión/
+  );
 });
