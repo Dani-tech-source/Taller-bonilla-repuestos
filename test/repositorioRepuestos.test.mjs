@@ -50,8 +50,18 @@ function crearDbFalsa(respuestas = {}) {
           consulta.datos = datos;
           return cadena;
         },
+        update: (datos) => {
+          consulta.operacion = "update";
+          consulta.datos = datos;
+          return cadena;
+        },
         delete: () => {
           consulta.operacion = "delete";
+          return cadena;
+        },
+        // .not("modelo_id", "in", "(5,6)"): guarda qué se excluye
+        not: (_columna, _operador, valor) => {
+          consulta.excluir = valor;
           return cadena;
         },
         // Permite usar "await" sobre la cadena, igual que con Supabase
@@ -270,4 +280,134 @@ test("borrar avisa si el repuesto se borró pero sus fotos no", async () => {
   });
 
   await assert.rejects(crearRepositorioRepuestos(db).borrar(7), /las fotos no: sin conexión/);
+});
+
+// --- Editar repuesto ---
+
+test("actualizar guarda los datos nuevos del repuesto indicado", async () => {
+  const db = crearDbFalsa({ "repuestos.update": { data: [{ id: 7 }], error: null } });
+
+  await crearRepositorioRepuestos(db).actualizar(7, datos, []);
+
+  const actualizacion = db.llamadas[0];
+  assert.equal(actualizacion.tabla, "repuestos");
+  assert.equal(actualizacion.operacion, "update");
+  assert.deepEqual(actualizacion.datos, datos);
+  assert.equal(actualizacion.filtro, 7);
+});
+
+test("actualizar avisa cuando el código ya lo tiene otro repuesto", async () => {
+  const db = crearDbFalsa({
+    "repuestos.update": { data: null, error: { code: "23505", message: "duplicate key" } },
+  });
+
+  await assert.rejects(
+    crearRepositorioRepuestos(db).actualizar(7, datos, []),
+    /Ya existe un repuesto con el código P1511/
+  );
+});
+
+test("actualizar avisa cuando no se cambió nada (sin sesión)", async () => {
+  const db = crearDbFalsa({ "repuestos.update": { data: [], error: null } });
+
+  await assert.rejects(crearRepositorioRepuestos(db).actualizar(7, datos, []), /sesión iniciada/);
+});
+
+test("actualizar agrega los modelos nuevos ANTES de quitar los que sobran", async () => {
+  const db = crearDbFalsa({
+    "repuestos.update": { data: [{ id: 7 }], error: null },
+    "modelos.upsert": { data: [{ id: 5 }, { id: 6 }], error: null },
+  });
+
+  await crearRepositorioRepuestos(db).actualizar(7, datos, ["Mercedes-Benz C230", "Mercedes-Benz C280"]);
+
+  const operaciones = db.llamadas.map((llamada) => `${llamada.tabla}.${llamada.operacion}`);
+  assert.deepEqual(operaciones, [
+    "repuestos.update",
+    "modelos.upsert",
+    "repuesto_modelos.upsert",
+    "repuesto_modelos.delete",
+  ]);
+  assert.deepEqual(db.llamadas[2].datos, [
+    { repuesto_id: 7, modelo_id: 5 },
+    { repuesto_id: 7, modelo_id: 6 },
+  ]);
+  // Se quitan solo los enlaces de este repuesto que NO están en la lista nueva
+  assert.equal(db.llamadas[3].filtro, 7);
+  assert.equal(db.llamadas[3].excluir, "(5,6)");
+});
+
+test("actualizar sin modelos quita todos los modelos del repuesto", async () => {
+  const db = crearDbFalsa({ "repuestos.update": { data: [{ id: 7 }], error: null } });
+
+  await crearRepositorioRepuestos(db).actualizar(7, datos, []);
+
+  const quitar = db.llamadas.find((llamada) => llamada.tabla === "repuesto_modelos");
+  assert.equal(quitar.operacion, "delete");
+  assert.equal(quitar.filtro, 7);
+  assert.equal(quitar.excluir, undefined);
+  assert.equal(db.llamadas.some((llamada) => llamada.tabla === "modelos"), false);
+});
+
+test("actualizar avisa si los datos se guardaron pero los modelos no", async () => {
+  const db = crearDbFalsa({
+    "repuestos.update": { data: [{ id: 7 }], error: null },
+    "modelos.upsert": { data: null, error: { message: "sin conexión" } },
+  });
+
+  await assert.rejects(
+    crearRepositorioRepuestos(db).actualizar(7, datos, ["Mercedes-Benz C230"]),
+    /los modelos no: sin conexión/
+  );
+});
+
+test("actualizar avisa si no se pudieron quitar los modelos que sobran", async () => {
+  const db = crearDbFalsa({
+    "repuestos.update": { data: [{ id: 7 }], error: null },
+    "repuesto_modelos.delete": { data: null, error: { message: "sin permiso" } },
+  });
+
+  await assert.rejects(crearRepositorioRepuestos(db).actualizar(7, datos, []), /los modelos no: sin permiso/);
+});
+
+// --- Cambiar el stock desde la tarjeta ---
+
+test("cambiarStock guarda solo el stock del repuesto indicado", async () => {
+  const db = crearDbFalsa({ "repuestos.update": { data: [{ id: 7 }], error: null } });
+
+  await crearRepositorioRepuestos(db).cambiarStock(7, 3);
+
+  assert.equal(db.llamadas.length, 1);
+  assert.equal(db.llamadas[0].operacion, "update");
+  assert.deepEqual(db.llamadas[0].datos, { stock: 3 });
+  assert.equal(db.llamadas[0].filtro, 7);
+});
+
+test("cambiarStock acepta 0 (agotado)", async () => {
+  const db = crearDbFalsa({ "repuestos.update": { data: [{ id: 7 }], error: null } });
+
+  await crearRepositorioRepuestos(db).cambiarStock(7, 0);
+
+  assert.deepEqual(db.llamadas[0].datos, { stock: 0 });
+});
+
+test("cambiarStock rechaza números negativos o con decimales sin tocar la base", async () => {
+  const db = crearDbFalsa();
+  const repositorio = crearRepositorioRepuestos(db);
+
+  await assert.rejects(repositorio.cambiarStock(7, -1), /entero de 0 en adelante/);
+  await assert.rejects(repositorio.cambiarStock(7, 1.5), /entero de 0 en adelante/);
+  assert.equal(db.llamadas.length, 0);
+});
+
+test("cambiarStock avisa cuando no se cambió nada (sin sesión)", async () => {
+  const db = crearDbFalsa({ "repuestos.update": { data: [], error: null } });
+
+  await assert.rejects(crearRepositorioRepuestos(db).cambiarStock(7, 2), /sesión iniciada/);
+});
+
+test("cambiarStock avisa si la base de datos falla", async () => {
+  const db = crearDbFalsa({ "repuestos.update": { data: null, error: { message: "sin conexión" } } });
+
+  await assert.rejects(crearRepositorioRepuestos(db).cambiarStock(7, 2), /No se pudo cambiar el stock: sin conexión/);
 });
