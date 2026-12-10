@@ -10,6 +10,7 @@ import PiePagina from "../componentes/PiePagina";
 import Ventana from "../componentes/Ventana";
 import BarraAdmin from "./BarraAdmin";
 import BotonBorrar from "./BotonBorrar";
+import ControlStock from "./ControlStock";
 import FormularioRepuesto from "./FormularioRepuesto";
 
 // Modo administrador: el mismo catálogo que ve el cliente, con controles extra.
@@ -56,6 +57,7 @@ function PanelAdmin({ correo }) {
   const [repuestos, setRepuestos] = useState(null);
   const [error, setError] = useState("");
   const [agregando, setAgregando] = useState(false);
+  const [editando, setEditando] = useState(null); // el repuesto que se está editando
   const [guardando, setGuardando] = useState(false);
   const [aviso, setAviso] = useState("");
 
@@ -79,6 +81,20 @@ function PanelAdmin({ correo }) {
       setAviso(`"${nombre}" se guardó en el catálogo.`);
     }
   }
+
+  function alActualizar({ nombre }) {
+    recargar();
+    setEditando(null);
+    setAviso(`"${nombre}" se actualizó.`);
+  }
+
+  // El control de stock cambia el número en pantalla al instante;
+  // el guardado en la base lo hace él mismo un momento después.
+  const cambiarStockEnPantalla = useCallback((id, stock) => {
+    setRepuestos((actuales) => actuales.map((r) => (r.id === id ? { ...r, stock } : r)));
+  }, []);
+
+  const guardarStock = useCallback((id, stock) => repositorio.cambiarStock(id, stock), []);
 
   async function borrar(repuesto) {
     await repositorio.borrar(repuesto.id);
@@ -112,7 +128,24 @@ function PanelAdmin({ correo }) {
         {repuestos && (
           <Catalogo
             repuestos={repuestos}
-            accionesDe={(repuesto) => <BotonBorrar repuesto={repuesto} alBorrar={borrar} />}
+            accionesDe={(repuesto) => (
+              <div className="flex flex-col gap-3">
+                <ControlStock repuesto={repuesto} alCambiar={cambiarStockEnPantalla} guardar={guardarStock} />
+                <div className="flex flex-wrap items-start gap-x-5 gap-y-2 text-sm">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAviso("");
+                      setEditando(repuesto);
+                    }}
+                    className="underline underline-offset-4 decoration-1 cursor-pointer"
+                  >
+                    Editar
+                  </button>
+                  <BotonBorrar repuesto={repuesto} alBorrar={borrar} />
+                </div>
+              </div>
+            )}
           />
         )}
       </main>
@@ -126,6 +159,26 @@ function PanelAdmin({ correo }) {
         bloqueada={guardando}
       >
         <FormularioRepuesto alGuardar={alGuardar} alCambiarGuardando={setGuardando} />
+      </Ventana>
+
+      <Ventana
+        abierta={Boolean(editando)}
+        alCerrar={() => setEditando(null)}
+        titulo="Editar repuesto"
+        subtitulo={editando?.codigo}
+        ancha
+        cerrarAfuera={false}
+        bloqueada={guardando}
+      >
+        {/* "key": al editar otro repuesto, el formulario empieza de cero con sus datos */}
+        {editando && (
+          <FormularioRepuesto
+            key={editando.id}
+            repuesto={editando}
+            alGuardar={alActualizar}
+            alCambiarGuardando={setGuardando}
+          />
+        )}
       </Ventana>
     </>
   );
