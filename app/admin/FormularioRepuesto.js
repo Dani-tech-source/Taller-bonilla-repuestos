@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { repositorio } from "../../lib/repositorio";
+import { planificarCambiosFotos } from "../../lib/fotos";
 import { camposDeRepuesto, limpiarModelos, validarRepuesto } from "../../lib/repuestos";
 import { comprimirImagen } from "./comprimirImagen";
 import SelectorFotos from "./SelectorFotos";
@@ -26,6 +27,9 @@ export default function FormularioRepuesto({ repuesto, alGuardar, alCambiarGuard
   const [guardando, setGuardando] = useState(false);
   const [categorias, setCategorias] = useState([]);
   const [fotos, setFotos] = useState([]);
+  // Al editar: las fotos guardadas tal como estaban al abrir (para comparar al guardar)
+  const [fotosOriginales, setFotosOriginales] = useState([]);
+  const [fotosCargadas, setFotosCargadas] = useState(!editando);
   const [progreso, setProgreso] = useState("");
 
   // Las categorías vienen de la base de datos: agregar una nueva no requiere cambiar el código
@@ -41,6 +45,68 @@ export default function FormularioRepuesto({ repuesto, alGuardar, alCambiarGuard
       })
       .catch((error) => setErrores([error.message]));
   }, [repuesto]);
+
+  // Al editar, traer las fotos guardadas con su id y ruta
+  useEffect(() => {
+    if (!repuesto) return;
+    cargarFotosGuardadas(repuesto.id);
+  }, [repuesto]);
+
+  async function cargarFotosGuardadas(repuestoId) {
+    try {
+      const guardadas = await repositorio.listarFotos(repuestoId);
+      setFotosOriginales(guardadas);
+      setFotos(
+        guardadas.map((foto) => ({
+          id: `guardada-${foto.id}`,
+          guardada: { id: foto.id, ruta: foto.ruta },
+          vista: foto.url,
+        }))
+      );
+    } catch (error) {
+      setErrores([error.message]);
+    } finally {
+      setFotosCargadas(true);
+    }
+  }
+
+  // Aplica los cambios de fotos al editar. Orden a propósito: subir → reordenar → borrar,
+  // y si alguna foto nueva no se subió, no se borra ninguna: así nunca se pierde una foto
+  // (por ejemplo, al reemplazar la única foto que tenía el repuesto).
+  async function guardarCambiosFotos(repuestoId) {
+    const plan = planificarCambiosFotos(
+      fotosOriginales,
+      fotos.map((foto) => (foto.guardada ? { id: foto.guardada.id } : { archivo: foto.archivo }))
+    );
+    const problemas = [];
+
+    for (const [indice, { archivo, orden }] of plan.subir.entries()) {
+      setProgreso(`Subiendo foto ${indice + 1} de ${plan.subir.length}…`);
+      try {
+        const comprimida = await comprimirImagen(archivo);
+        await repositorio.subirFoto(repuestoId, comprimida, orden);
+      } catch {
+        problemas.push("No se pudo subir una de las fotos nuevas.");
+      }
+    }
+    setProgreso("");
+
+    try {
+      await repositorio.ordenarFotos(plan.reordenar);
+    } catch (error) {
+      problemas.push(error.message);
+    }
+
+    if (problemas.length === 0) {
+      try {
+        await repositorio.borrarFotos(plan.borrar);
+      } catch (error) {
+        problemas.push(error.message);
+      }
+    }
+
+    return problemas;
+  }
 
   // Actualiza un campo del formulario por su nombre
   function cambiar(evento) {
@@ -66,9 +132,20 @@ export default function FormularioRepuesto({ repuesto, alGuardar, alCambiarGuard
         alCambiarGuardando?.(false);
         return;
       }
+
+      const problemas = await guardarCambiosFotos(repuesto.id);
+      fotos.forEach((foto) => foto.archivo && URL.revokeObjectURL(foto.vista));
+
+      if (problemas.length > 0) {
+        // Los datos sí se guardaron. Se vuelven a traer las fotos para mostrar cómo quedaron
+        // de verdad, y la ventana queda abierta con el aviso.
+        setErrores([`"${datos.nombre}" se guardó, pero hubo un problema con las fotos:`, ...problemas]);
+        await cargarFotosGuardadas(repuesto.id);
+      }
+
       setGuardando(false);
       alCambiarGuardando?.(false);
-      alGuardar?.({ nombre: datos.nombre, completo: true });
+      alGuardar?.({ nombre: datos.nombre, completo: problemas.length === 0 });
       return;
     }
 
@@ -178,10 +255,10 @@ export default function FormularioRepuesto({ repuesto, alGuardar, alCambiarGuard
         />
       </label>
 
-      {editando ? (
-        <FotosActuales fotos={repuesto.fotos} />
-      ) : (
+      {fotosCargadas ? (
         <SelectorFotos fotos={fotos} alCambiar={setFotos} deshabilitado={guardando} />
+      ) : (
+        <p className="text-sm text-suave">Cargando fotos…</p>
       )}
 
       {errores.length > 0 && (
@@ -194,7 +271,7 @@ export default function FormularioRepuesto({ repuesto, alGuardar, alCambiarGuard
 
       <button
         type="submit"
-        disabled={guardando}
+        disabled={guardando || !fotosCargadas}
         className="bg-negro text-white px-4 py-3 font-medium cursor-pointer disabled:opacity-50"
       >
         {guardando ? progreso || "Guardando…" : editando ? "Guardar cambios" : "Guardar repuesto"}
@@ -203,22 +280,3 @@ export default function FormularioRepuesto({ repuesto, alGuardar, alCambiarGuard
   );
 }
 
-// Al editar, las fotos se muestran pero todavía no se pueden cambiar (siguiente versión)
-function FotosActuales({ fotos }) {
-  return (
-    <div className="flex flex-col gap-1.5 text-sm text-suave">
-      Fotos
-      {fotos.length > 0 ? (
-        <div className="grid grid-cols-4 sm:grid-cols-6 gap-2">
-          {fotos.map((url, indice) => (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img key={url} src={url} alt={`Foto ${indice + 1}`} className="w-full aspect-square object-cover bg-niebla" />
-          ))}
-        </div>
-      ) : (
-        <p>Este repuesto no tiene fotos.</p>
-      )}
-      <p className="text-xs">Las fotos todavía no se pueden cambiar desde aquí.</p>
-    </div>
-  );
-}

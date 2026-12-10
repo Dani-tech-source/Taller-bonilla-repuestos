@@ -82,10 +82,13 @@ function PanelAdmin({ correo }) {
     }
   }
 
-  function alActualizar({ nombre }) {
+  // Si alguna foto falló, la ventana queda abierta mostrando el aviso
+  function alActualizar({ nombre, completo }) {
     recargar();
-    setEditando(null);
-    setAviso(`"${nombre}" se actualizó.`);
+    if (completo) {
+      setEditando(null);
+      setAviso(`"${nombre}" se actualizó.`);
+    }
   }
 
   // El control de stock cambia el número en pantalla al instante;
