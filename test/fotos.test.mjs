@@ -1,7 +1,15 @@
 // Tests de las reglas de las fotos (escritos ANTES de la función: TDD)
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { calcularTamano, validarFotos, rutaFoto, moverFoto, MAX_FOTOS, LADO_MAXIMO } from "../lib/fotos.js";
+import {
+  calcularTamano,
+  validarFotos,
+  rutaFoto,
+  moverFoto,
+  planificarCambiosFotos,
+  MAX_FOTOS,
+  LADO_MAXIMO,
+} from "../lib/fotos.js";
 
 // Un "archivo" de prueba: solo importan el tipo y el tamaño
 const foto = (tipo = "image/jpeg", bytes = 3_000_000) => ({ type: tipo, size: bytes });
@@ -103,4 +111,87 @@ test("moverFoto no modifica la lista original", () => {
   const original = ["a", "b", "c"];
   moverFoto(original, 0, 1);
   assert.deepEqual(original, ["a", "b", "c"]);
+});
+
+// --- planificarCambiosFotos: qué hacer al guardar las fotos editadas --------
+// "antes": las fotos guardadas cuando se abrió la ventana ({ id, ruta, orden }).
+// "despues": cómo quedó la lista al tocar Guardar: fotos guardadas ({ id }) y nuevas ({ archivo }).
+
+const guardadas = [
+  { id: 10, ruta: "7/a.jpg", orden: 0 },
+  { id: 11, ruta: "7/b.jpg", orden: 1 },
+  { id: 12, ruta: "7/c.jpg", orden: 2 },
+];
+const archivoNuevo = { name: "nueva.jpg" };
+
+test("planificarCambiosFotos no hace nada si no se cambió ninguna foto", () => {
+  const plan = planificarCambiosFotos(guardadas, [{ id: 10 }, { id: 11 }, { id: 12 }]);
+
+  assert.deepEqual(plan, { subir: [], reordenar: [], borrar: [] });
+});
+
+test("planificarCambiosFotos borra la foto quitada y sube de lugar las siguientes", () => {
+  const plan = planificarCambiosFotos(guardadas, [{ id: 10 }, { id: 12 }]);
+
+  assert.deepEqual(plan.borrar, [{ id: 11, ruta: "7/b.jpg" }]);
+  assert.deepEqual(plan.reordenar, [{ id: 12, orden: 1 }]);
+  assert.deepEqual(plan.subir, []);
+});
+
+test("planificarCambiosFotos: si se quita la principal, la segunda pasa a ser la principal", () => {
+  const plan = planificarCambiosFotos(guardadas, [{ id: 11 }, { id: 12 }]);
+
+  assert.deepEqual(plan.borrar, [{ id: 10, ruta: "7/a.jpg" }]);
+  assert.deepEqual(plan.reordenar, [
+    { id: 11, orden: 0 },
+    { id: 12, orden: 1 },
+  ]);
+});
+
+test("planificarCambiosFotos sube la foto nueva en la posición donde quedó", () => {
+  const plan = planificarCambiosFotos(guardadas, [{ id: 10 }, { id: 11 }, { id: 12 }, { archivo: archivoNuevo }]);
+
+  assert.deepEqual(plan.subir, [{ archivo: archivoNuevo, orden: 3 }]);
+  assert.deepEqual(plan.reordenar, []);
+  assert.deepEqual(plan.borrar, []);
+});
+
+test("planificarCambiosFotos: una foto nueva como principal corre a las demás un lugar", () => {
+  const plan = planificarCambiosFotos(guardadas, [{ archivo: archivoNuevo }, { id: 10 }, { id: 11 }, { id: 12 }]);
+
+  assert.deepEqual(plan.subir, [{ archivo: archivoNuevo, orden: 0 }]);
+  assert.deepEqual(plan.reordenar, [
+    { id: 10, orden: 1 },
+    { id: 11, orden: 2 },
+    { id: 12, orden: 3 },
+  ]);
+});
+
+test("planificarCambiosFotos borra todas si se quitaron todas", () => {
+  const plan = planificarCambiosFotos(guardadas, []);
+
+  assert.equal(plan.borrar.length, 3);
+  assert.deepEqual(plan.subir, []);
+  assert.deepEqual(plan.reordenar, []);
+});
+
+test("planificarCambiosFotos ordena de nuevo si en la base había huecos (0, 2, 5)", () => {
+  const conHuecos = [
+    { id: 10, ruta: "7/a.jpg", orden: 0 },
+    { id: 11, ruta: "7/b.jpg", orden: 2 },
+    { id: 12, ruta: "7/c.jpg", orden: 5 },
+  ];
+
+  const plan = planificarCambiosFotos(conHuecos, [{ id: 10 }, { id: 11 }, { id: 12 }]);
+
+  assert.deepEqual(plan.reordenar, [
+    { id: 11, orden: 1 },
+    { id: 12, orden: 2 },
+  ]);
+});
+
+test("planificarCambiosFotos funciona con un repuesto que no tenía fotos", () => {
+  const plan = planificarCambiosFotos([], [{ archivo: archivoNuevo }]);
+
+  assert.deepEqual(plan, { subir: [{ archivo: archivoNuevo, orden: 0 }], reordenar: [], borrar: [] });
 });
