@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { repositorio } from "../../lib/repositorio";
-import { limpiarModelos, validarRepuesto } from "../../lib/repuestos";
+import { camposDeRepuesto, limpiarModelos, validarRepuesto } from "../../lib/repuestos";
 import { comprimirImagen } from "./comprimirImagen";
 import SelectorFotos from "./SelectorFotos";
 
@@ -15,11 +15,13 @@ const VACIO = {
   modelos: "",
 };
 
-// Formulario para agregar un repuesto con sus fotos.
+// Formulario para AGREGAR un repuesto con sus fotos, o para EDITAR uno que ya existe
+// (si recibe "repuesto"). Las reglas de validación son las mismas en los dos casos.
 // Avisa con alGuardar({ nombre, completo }) — "completo" es falso si alguna foto no se subió.
 // alCambiarGuardando avisa mientras se guarda, para que la ventana no se pueda cerrar.
-export default function FormularioRepuesto({ alGuardar, alCambiarGuardando }) {
-  const [campos, setCampos] = useState(VACIO);
+export default function FormularioRepuesto({ repuesto, alGuardar, alCambiarGuardando }) {
+  const editando = Boolean(repuesto);
+  const [campos, setCampos] = useState(() => (editando ? camposDeRepuesto(repuesto, []) : VACIO));
   const [errores, setErrores] = useState([]);
   const [guardando, setGuardando] = useState(false);
   const [categorias, setCategorias] = useState([]);
@@ -30,9 +32,15 @@ export default function FormularioRepuesto({ alGuardar, alCambiarGuardando }) {
   useEffect(() => {
     repositorio
       .listarCategorias()
-      .then(setCategorias)
+      .then((lista) => {
+        setCategorias(lista);
+        // Al editar, escoger la categoría del repuesto cuando ya se conocen sus id
+        if (repuesto) {
+          setCampos((actuales) => ({ ...actuales, categoriaId: camposDeRepuesto(repuesto, lista).categoriaId }));
+        }
+      })
       .catch((error) => setErrores([error.message]));
-  }, []);
+  }, [repuesto]);
 
   // Actualiza un campo del formulario por su nombre
   function cambiar(evento) {
@@ -48,6 +56,21 @@ export default function FormularioRepuesto({ alGuardar, alCambiarGuardando }) {
 
     setGuardando(true);
     alCambiarGuardando?.(true);
+
+    if (editando) {
+      try {
+        await repositorio.actualizar(repuesto.id, datos, limpiarModelos(campos.modelos));
+      } catch (error) {
+        setErrores([error.message]);
+        setGuardando(false);
+        alCambiarGuardando?.(false);
+        return;
+      }
+      setGuardando(false);
+      alCambiarGuardando?.(false);
+      alGuardar?.({ nombre: datos.nombre, completo: true });
+      return;
+    }
 
     let repuestoId;
     try {
@@ -155,7 +178,11 @@ export default function FormularioRepuesto({ alGuardar, alCambiarGuardando }) {
         />
       </label>
 
-      <SelectorFotos fotos={fotos} alCambiar={setFotos} deshabilitado={guardando} />
+      {editando ? (
+        <FotosActuales fotos={repuesto.fotos} />
+      ) : (
+        <SelectorFotos fotos={fotos} alCambiar={setFotos} deshabilitado={guardando} />
+      )}
 
       {errores.length > 0 && (
         <ul className="text-sm text-agotado list-disc list-inside">
@@ -170,8 +197,28 @@ export default function FormularioRepuesto({ alGuardar, alCambiarGuardando }) {
         disabled={guardando}
         className="bg-negro text-white px-4 py-3 font-medium cursor-pointer disabled:opacity-50"
       >
-        {guardando ? progreso || "Guardando…" : "Guardar repuesto"}
+        {guardando ? progreso || "Guardando…" : editando ? "Guardar cambios" : "Guardar repuesto"}
       </button>
     </form>
+  );
+}
+
+// Al editar, las fotos se muestran pero todavía no se pueden cambiar (siguiente versión)
+function FotosActuales({ fotos }) {
+  return (
+    <div className="flex flex-col gap-1.5 text-sm text-suave">
+      Fotos
+      {fotos.length > 0 ? (
+        <div className="grid grid-cols-4 sm:grid-cols-6 gap-2">
+          {fotos.map((url, indice) => (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img key={url} src={url} alt={`Foto ${indice + 1}`} className="w-full aspect-square object-cover bg-niebla" />
+          ))}
+        </div>
+      ) : (
+        <p>Este repuesto no tiene fotos.</p>
+      )}
+      <p className="text-xs">Las fotos todavía no se pueden cambiar desde aquí.</p>
+    </div>
   );
 }

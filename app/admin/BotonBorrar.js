@@ -37,7 +37,7 @@ export default function BotonBorrar({ repuesto, alBorrar }) {
   }
 
   return (
-    <div className="bg-[#f8eded] p-3 text-sm">
+    <div className="w-full bg-[#f8eded] p-3 text-sm">
       <p className="text-agotado">¿Borrar este repuesto y sus fotos?</p>
       <div className="flex gap-2 mt-2">
         <button
