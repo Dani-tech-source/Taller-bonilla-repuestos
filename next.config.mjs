@@ -27,7 +27,17 @@ const nextConfig = {
     },
   },
   async headers() {
-    return [{ source: "/:path*", headers: headersDeSeguridad }];
+    return [
+      { source: "/:path*", headers: headersDeSeguridad },
+      // El service worker no se guarda en cache del navegador: así los cambios llegan de inmediato
+      {
+        source: "/sw.js",
+        headers: [
+          { key: "Content-Type", value: "application/javascript; charset=utf-8" },
+          { key: "Cache-Control", value: "no-cache, no-store, must-revalidate" },
+        ],
+      },
+    ];
   },
 };
 
